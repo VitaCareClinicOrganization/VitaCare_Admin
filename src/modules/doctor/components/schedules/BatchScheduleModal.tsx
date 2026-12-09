@@ -59,7 +59,8 @@ export default function BatchScheduleModal({
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(defaultEnd)
   const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>(['morning'])
-  const [slotDurationMin, setSlotDurationMin] = useState(30)
+  const [capacityPerSlot, setCapacityPerSlot] = useState(10)
+  const SLOT_DURATION_MIN = 30
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -165,9 +166,9 @@ export default function BatchScheduleModal({
       const [eh, em] = s.end.split(':').map(Number)
       const diffMin = eh * 60 + em - (sh * 60 + sm)
       if (diffMin <= 0) return acc
-      return acc + Math.floor(diffMin / (slotDurationMin || 30))
+      return acc + Math.floor(diffMin / SLOT_DURATION_MIN)
     }, 0)
-  }, [selectedShifts, slotDurationMin])
+  }, [selectedShifts])
 
   // Calculate estimated days in date range matching selected days
   const estimatedDays = useMemo(() => {
@@ -190,10 +191,14 @@ export default function BatchScheduleModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!doctorId || !branchId) return setError('Vui lòng chọn bác sĩ và chi nhánh làm việc.')
+    if (!roomId) return setError('Vui lòng chọn phòng khám cho ca làm việc.')
     if (selectedDays.length === 0) return setError('Vui lòng chọn ít nhất 1 ngày trong tuần.')
     if (selectedShifts.length === 0) return setError('Vui lòng chọn ít nhất 1 ca làm việc.')
     if (!startDate || !endDate) return setError('Vui lòng chọn khoảng ngày áp dụng.')
     if (startDate > endDate) return setError('Ngày bắt đầu không được sau ngày kết thúc.')
+    if (!Number.isInteger(capacityPerSlot) || capacityPerSlot < 1 || capacityPerSlot > 50) {
+      return setError('Số lượt mỗi khung 30 phút phải từ 1 đến 50.')
+    }
 
     setLoading(true)
     setError('')
@@ -208,13 +213,13 @@ export default function BatchScheduleModal({
       const res = await createBatchSchedules({
         doctorId,
         branchId,
-        roomId: roomId || undefined,
+        roomId,
         startDate,
         endDate,
         daysOfWeek: selectedDays,
         shifts: shiftsPayload,
-        slotDurationMin,
-        capacityPerSlot: 1,
+        slotDurationMin: SLOT_DURATION_MIN,
+        capacityPerSlot,
         status: 'OPEN',
       })
 
@@ -291,10 +296,11 @@ export default function BatchScheduleModal({
 
           <AdminSelect
             label="Phòng khám"
+            required
             value={roomId}
             onChange={(e) => setRoomId(e.target.value)}
           >
-            <option value="">-- Để trống hoặc chọn phòng --</option>
+            <option value="">-- Chọn phòng khám --</option>
             {availableRooms.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name || r.code}
@@ -318,7 +324,7 @@ export default function BatchScheduleModal({
                 const active = selectedDays.length === preset.days.length && preset.days.every((day) => selectedDays.includes(day))
                 return <button key={preset.id} type="button" aria-pressed={active}
                   onClick={() => setSelectedDays(preset.days)}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${active ? 'bg-emerald-50 font-semibold text-emerald-800' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}>
+                  className={`rounded px-2.5 py-1 text-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${active ? 'border border-emerald-600 bg-white font-semibold text-emerald-700' : 'border border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}>
                   {preset.label}
                 </button>
               })}
@@ -328,7 +334,7 @@ export default function BatchScheduleModal({
             {DAYS_OF_WEEK.map((day) => {
               const selected = selectedDays.includes(day.id)
               return <button key={day.id} type="button" aria-label={day.label} aria-pressed={selected} onClick={() => toggleDay(day.id)}
-                className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${selected ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                className={`flex h-10 items-center justify-center gap-1 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${selected ? 'border-emerald-600 bg-white text-emerald-700 ring-1 ring-emerald-600/15' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`}>
                 <span className="sm:hidden">{day.short}</span><span className="hidden sm:inline">{day.label}</span>
               </button>
             })}
@@ -337,7 +343,7 @@ export default function BatchScheduleModal({
 
         <fieldset disabled={loading} className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(0,1fr)_190px] disabled:opacity-60">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex h-5 flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Clock className="h-4 w-4 text-emerald-700" />Ca làm việc</span>
               <span className="text-xs text-slate-400">Có thể chọn nhiều ca</span>
             </div>
@@ -345,19 +351,28 @@ export default function BatchScheduleModal({
               {SHIFT_OPTIONS.map((shift) => {
                 const selected = selectedShiftIds.includes(shift.id)
                 return <button key={shift.id} type="button" aria-pressed={selected} onClick={() => toggleShift(shift.id)}
-                  className={`relative rounded-xl px-2 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 sm:px-3 ${selected ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                  <span className="block text-xs font-semibold">{shift.label}</span>
-                  <span className={`mt-1 block whitespace-nowrap text-[10px] sm:text-xs ${selected ? 'text-emerald-700' : 'text-slate-500'}`}>{shift.start}–{shift.end}</span>
+                  className={`relative flex h-10 items-center justify-between gap-1 rounded border px-2.5 text-left transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 sm:px-3 ${selected ? 'border-emerald-600 bg-white text-emerald-800 ring-1 ring-emerald-600/15' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}>
+                  <span className="text-xs font-semibold whitespace-nowrap">{shift.label}</span>
+                  <span className={`whitespace-nowrap text-[11px] ${selected ? 'text-emerald-700' : 'text-slate-500'}`}>{shift.start}–{shift.end}</span>
                 </button>
               })}
             </div>
           </div>
           <div className="space-y-3">
-            <label htmlFor="batch-slot-duration" className="block text-sm font-semibold text-slate-800">Thời lượng khám</label>
-            <select id="batch-slot-duration" value={slotDurationMin} onChange={(event) => setSlotDurationMin(Number(event.target.value) || 30)}
-              className="h-[64px] w-full rounded-xl bg-slate-100 px-3 text-sm text-slate-700 focus:outline focus:outline-2 focus:outline-emerald-600">
-              {[15, 20, 30, 45, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes} phút / lượt</option>)}
-            </select>
+            <label htmlFor="batch-capacity-per-slot" className="flex h-5 items-center text-sm font-semibold text-slate-800">Số lượt / khung 30p</label>
+            <div className="space-y-1.5">
+              <input
+                id="batch-capacity-per-slot"
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={capacityPerSlot}
+                onChange={(event) => setCapacityPerSlot(Math.max(1, Math.min(50, Number(event.target.value) || 1)))}
+                className="h-10 w-full rounded border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
+              />
+              <p className="text-[11px] text-slate-400">Từ 1 đến 50 lượt / khung 30 phút</p>
+            </div>
           </div>
         </fieldset>
 
@@ -420,8 +435,8 @@ export default function BatchScheduleModal({
                 ({selectedShifts.length} ca/ngày × {estimatedDays} ngày)
               </span>
             </span>
-            <span className="font-bold text-emerald-800 bg-white px-2.5 py-1 rounded-xl border border-slate-200 text-xs shadow-2xs">
-              {totalEstimatedSlots} tổng slot khám
+            <span className="font-bold text-emerald-800 bg-white px-2.5 py-1 rounded border border-slate-200 text-xs shadow-2xs">
+              {totalEstimatedSlots} khung 30p · {totalEstimatedSlots * capacityPerSlot} lượt khám
             </span>
           </div>
         </div>

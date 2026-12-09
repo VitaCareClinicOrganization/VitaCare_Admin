@@ -909,7 +909,7 @@ export default function RegistrationHome() {
         onClose={() => setMobileMenuOpen(false)}
       />
 
-      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle="Lễ tân & Tiếp nhận" />
+      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle="Nhân viên tiếp nhận" />
 
       <div className="flex-1 p-3.5 sm:p-5 md:p-6 max-w-[1400px] w-full mx-auto flex flex-col space-y-5">
         {/* Header trang */}

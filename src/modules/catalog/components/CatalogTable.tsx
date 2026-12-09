@@ -26,6 +26,7 @@ interface CatalogTableProps {
   onEdit: (row: any) => void
   onRemove: (row: any) => void
   onAssignManager?: (row: any) => void
+  onAssignSpecialties?: (row: any) => void
   canEdit?: boolean
   canSyncVectors?: boolean
   canRemove?: boolean
@@ -55,6 +56,7 @@ export default function CatalogTable({
   onEdit,
   onRemove,
   onAssignManager,
+  onAssignSpecialties,
   canEdit = true,
   canSyncVectors = true,
   canRemove = true,
@@ -164,73 +166,87 @@ export default function CatalogTable({
 
       <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [-webkit-overflow-scrolling:touch]">
         {resource === 'service-packages' ? (
-          <table className="w-full min-w-[960px] text-left text-xs">
+          <table className="w-full min-w-[1060px] table-fixed text-left text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="whitespace-nowrap px-4 py-3 w-[34%]">Gói dịch vụ & Mã</th>
-                <th className="whitespace-nowrap px-4 py-3 w-[26%]">Cơ sở áp dụng</th>
-                <th className="whitespace-nowrap px-4 py-3 w-[18%]">Thời gian tiếp nhận</th>
-                <th className="whitespace-nowrap px-4 py-3 w-[10%]">Giá gói</th>
-                <th className="whitespace-nowrap px-4 py-3 w-[12%] text-right">Thao tác</th>
+                <th className="whitespace-nowrap px-4 py-3 w-[132px]">Mã</th>
+                <th className="whitespace-nowrap px-4 py-3">Tên gói dịch vụ</th>
+                <th className="whitespace-nowrap px-4 py-3">Chuyên khoa &amp; Hình thức</th>
+                <th className="whitespace-nowrap px-4 py-3 w-[125px]">Cơ sở áp dụng</th>
+                <th className="whitespace-nowrap px-4 py-3">Thời gian tiếp nhận</th>
+                <th className="whitespace-nowrap px-4 py-3 w-[105px]">Giá gói</th>
+                <th className="whitespace-nowrap px-4 py-3 w-[215px] text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
                     Đang tải dữ liệu…
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
                     Chưa có gói dịch vụ nào.
                   </td>
                 </tr>
               ) : (
                 filtered.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70 transition">
-                    <td className="px-5 py-3.5 align-top">
-                      <div className="font-semibold text-slate-900 text-xs">{row.name}</div>
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                      <span className="font-mono text-[11px] text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200/70">
+                        {row.code}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="font-semibold text-slate-900 text-xs break-words">{row.name}</div>
                       {row.isFeatured && (
-                        <span className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Nổi bật</span>
-                      )}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200/60">
-                          {row.code}
+                        <span className="mt-1 inline-flex rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                          Nổi bật
                         </span>
-                        <span className="text-xs text-slate-600">{row.bookingMethod?.name}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-col items-start gap-1">
                         {row.specialty?.name && (
-                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                             {row.specialty.name}
                           </span>
                         )}
+                        {row.bookingMethod?.name && (
+                          <span className="text-[11px] text-slate-500">{row.bookingMethod.name}</span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 align-top">
+                    <td className="px-4 py-3.5 align-top">
                       {(() => {
                         const branchNames: string[] = [
                           ...new Set([
                             ...(row.branches?.map((link: any) => link.branch?.name) || []),
                           ].filter(Boolean)),
                         ] as string[]
+                        const totalBranches = (options.branches || []).length
+                        const isAllBranches = totalBranches > 0 && branchNames.length >= totalBranches
                         return (
-                          <>
-                            <div className="flex flex-wrap gap-1">
-                              {branchNames.length > 0 ? (
-                                branchNames.map((name) => (
-                                  <span
-                                    key={name}
-                                    className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-800"
-                                  >
-                                    {name}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="text-xs text-slate-400">—</span>
-                              )}
-                            </div>
-                          </>
+                          <div className="flex flex-wrap gap-1">
+                            {isAllBranches ? (
+                              <span className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                                Tất cả cơ sở
+                              </span>
+                            ) : branchNames.length > 0 ? (
+                              branchNames.map((name) => (
+                                <span
+                                  key={name}
+                                  className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-800"
+                                >
+                                  {name}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
+                            )}
+                          </div>
                         )
                       })()}
                     </td>
@@ -269,7 +285,7 @@ export default function CatalogTable({
             </tbody>
           </table>
         ) : (
-          <table className="w-full min-w-[960px] text-left text-xs">
+          <table className="w-full min-w-[780px] text-left text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <tr>
                 {cfg.columns.map(([key, label]) => {
@@ -365,6 +381,15 @@ export default function CatalogTable({
                       )
                     })}
                     <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {canEdit && resource === 'rooms' && onAssignSpecialties && (
+                        <button
+                          type="button"
+                          onClick={() => onAssignSpecialties(row)}
+                          className="mr-1.5 rounded border border-emerald-200 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 cursor-pointer"
+                        >
+                          Gán chuyên khoa
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onDetail(row)}

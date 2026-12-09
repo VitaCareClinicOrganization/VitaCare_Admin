@@ -410,6 +410,11 @@ export default function ReceptionHome() {
           status: 'confirmed',
         },
       }))
+      setLookupDetail((prev: any) => (
+        prev && String(prev.id) === String(activeDetail.id)
+          ? { ...prev, workflowStatus: 'CHECKED_IN', status: 'confirmed' }
+          : prev
+      ))
     } catch (e: any) {
       setSaveErr(e?.message || 'Không thể check-in lịch hẹn này.')
     } finally {
@@ -457,6 +462,11 @@ export default function ReceptionHome() {
           status: 'completed',
         },
       }))
+      setLookupDetail((prev: any) => (
+        prev && String(prev.id) === String(activeDetail.id)
+          ? { ...prev, workflowStatus: 'COMPLETED', status: 'completed' }
+          : prev
+      ))
       await loadList()
     } catch (e: any) {
       setSaveErr(e?.message || 'Không thể cập nhật trạng thái khám xong.')
@@ -468,9 +478,22 @@ export default function ReceptionHome() {
   const handleQrDecode = useCallback(async (payload: string) => {
     const raw = String(payload || '').trim()
     if (raw.includes('|') && /^\d{9,12}$/.test(raw.split('|')[0])) {
-      setListSearch(raw.split('|')[0])
+      const cccd = raw.split('|')[0]
+      setListSearch(cccd)
       setQrErr('')
+      setTicketErr('')
       setQrOpen(false)
+      const matches = list.filter((row) => String(row.patient?.nationalId || '').trim() === cccd)
+      const actionable = matches.filter((row) => ['CONFIRMED', 'PENDING'].includes(String(row.workflowStatus || '').toUpperCase()))
+      const target = actionable.length === 1 ? actionable[0] : matches.length === 1 ? matches[0] : null
+      if (target) {
+        await handleOpenDetail(target)
+        setFlashOk(`🔍 Đã quét CCCD ${cccd} và mở lịch hẹn [${target.ticket || target.bookingCode}].`)
+      } else if (matches.length > 1) {
+        setFlashOk(`🔍 Đã quét CCCD ${cccd}: tìm thấy ${matches.length} lịch hẹn, vui lòng chọn lịch cần tiếp nhận bên dưới.`)
+      } else {
+        setTicketErr(`Đã quét CCCD ${cccd}, nhưng không tìm thấy lịch hẹn nào khớp trong bộ lọc hiện tại.`)
+      }
       return
     }
     const cleanTicket = ticketFromQrPayload(raw) || raw
@@ -481,15 +504,18 @@ export default function ReceptionHome() {
       if (!norm?.id) throw new Error('Không tìm thấy thông tin lịch hẹn tương ứng.')
 
       setQrOpen(false)
+      setTicketErr('')
       setSelectedId(String(norm.id))
       setLookupDetail(norm)
       setDetailById((prev) => ({ ...prev, [String(norm.id)]: norm }))
       setIsDetailOpen(true)
       setFlashOk(`🔍 Đã tìm thấy lịch hẹn [${norm.ticket || norm.bookingCode}]. Vui lòng đối chiếu thông tin và bấm Xác nhận Check-in.`)
     } catch (e: any) {
-      setQrErr(e?.message || 'Mã QR không đúng định dạng hoặc không tìm thấy lịch hẹn.')
+      const msg = e?.message || 'Mã QR không đúng định dạng hoặc không tìm thấy lịch hẹn.'
+      setQrErr(msg)
+      setTicketErr(msg)
     }
-  }, [token])
+  }, [token, list])
 
   useEffect(() => {
     qrDecodeHandlerRef.current = handleQrDecode
@@ -648,13 +674,16 @@ export default function ReceptionHome() {
     if (!file) return
     setQrImageLoading(true)
     setQrErr('')
+    setTicketErr('')
     try {
       const decodedText = await decodeQrFromImageFile(file)
       if (qrDecodeHandlerRef.current) {
         await qrDecodeHandlerRef.current(decodedText)
       }
     } catch (err: any) {
-      setQrErr(err?.message || 'Không thể giải mã ảnh QR. Vui lòng thử lại với ảnh rõ nét hơn.')
+      const msg = err?.message || 'Không thể giải mã ảnh QR. Vui lòng thử lại với ảnh rõ nét hơn.'
+      setQrErr(msg)
+      setTicketErr(msg)
     } finally {
       setQrImageLoading(false)
       e.target.value = ''
@@ -674,7 +703,7 @@ export default function ReceptionHome() {
         onClose={() => setMobileMenuOpen(false)}
       />
 
-      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle="Lễ tân & Tiếp nhận" />
+      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle="Nhân viên tiếp nhận" />
 
       <div className="flex-1 p-3.5 sm:p-5 md:p-6 max-w-[1600px] w-full mx-auto flex flex-col">
         {flashOk && (

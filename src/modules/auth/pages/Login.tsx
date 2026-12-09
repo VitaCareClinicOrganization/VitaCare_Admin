@@ -68,8 +68,6 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    setError('')
-    setInfo('')
 
     const emailOrPhone = email.trim()
     if (!emailOrPhone || !password) {
@@ -112,24 +110,26 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-slate-50">
-      <main className="w-full max-w-md">
+      <main className="w-full max-w-md relative">
+        {(error || info) ? (
+          <p
+            role={error ? 'alert' : 'status'}
+            className={`absolute -top-12 left-0 right-0 p-2.5 rounded border text-xs font-medium transition-opacity duration-150 ${
+              loading ? 'opacity-50' : 'opacity-100'
+            } ${
+              error
+                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                : 'bg-blue-50 border-blue-200 text-blue-800'
+            }`}
+          >
+            {error || info}
+          </p>
+        ) : null}
         <div className="w-full bg-white border border-slate-200/90 rounded p-6 sm:p-8 shadow-sm">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Đăng nhập</h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">Nhập thông tin tài khoản nhân viên phòng khám.</p>
           </div>
-
-          {info ? (
-            <p className="mb-4 p-3 rounded bg-blue-50 border border-blue-200 text-xs text-blue-800" role="status">
-              {info}
-            </p>
-          ) : null}
-
-          {error ? (
-            <p className="mb-4 p-3 rounded bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium" role="alert">
-              {error}
-            </p>
-          ) : null}
 
           <form onSubmit={handleSubmit} method="post" action="#" noValidate className="space-y-4">
             <div>
@@ -142,7 +142,7 @@ export default function Login() {
                 type="text"
                 autoComplete="username"
                 placeholder="Nhập email nhân viên"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded placeholder:text-slate-400 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all shadow-xs disabled:bg-slate-100 disabled:cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded placeholder:text-slate-400 text-slate-900 focus:outline-none focus-visible:outline-none transition-colors shadow-xs disabled:bg-slate-100 disabled:cursor-not-allowed"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={loading}
@@ -159,7 +159,7 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="Nhập mật khẩu"
-                  className="w-full pl-3.5 pr-14 py-2.5 text-sm bg-white border border-slate-300 rounded placeholder:text-slate-400 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all shadow-xs disabled:bg-slate-100 disabled:cursor-not-allowed"
+                  className="w-full pl-3.5 pr-14 py-2.5 text-sm bg-white border border-slate-300 rounded placeholder:text-slate-400 text-slate-900 focus:outline-none focus-visible:outline-none transition-colors shadow-xs disabled:bg-slate-100 disabled:cursor-not-allowed"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}

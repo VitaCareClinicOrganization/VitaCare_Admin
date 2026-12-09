@@ -27,16 +27,49 @@ import { useAuth } from '@/common/hooks/useAuth'
 import { usePermission } from '@/common/hooks/usePermission'
 import { AppPermission } from '@/common/constants/permissions.constant'
 import ImageUploader from '@/modules/catalog/components/ImageUploader'
+import { uploadMediaFile } from '@/modules/admin/services/media'
 
 const ROLES = [
   ['all', 'Tất cả'],
   ['admin', 'Quản trị hệ thống'],
   ['chain_manager', 'Quản lý toàn chuỗi'],
   ['doctor', 'Bác sĩ'],
-  ['receptionist', 'Lễ tân'],
+  ['receptionist', 'Nhân viên tiếp nhận'],
   ['branch_manager', 'Quản lý chi nhánh'],
 ] as const
 const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLES)
+const ROLE_COLOR_MAP: Record<string, { tabActive: string; tabCount: string; badge: string }> = {
+  all: {
+    tabActive: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    tabCount: 'bg-emerald-100 text-emerald-700',
+    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  },
+  admin: {
+    tabActive: 'bg-violet-50 text-violet-800 border-violet-200',
+    tabCount: 'bg-violet-100 text-violet-700',
+    badge: 'bg-violet-50 text-violet-800 border-violet-200',
+  },
+  chain_manager: {
+    tabActive: 'bg-teal-50 text-teal-800 border-teal-200',
+    tabCount: 'bg-teal-100 text-teal-700',
+    badge: 'bg-teal-50 text-teal-800 border-teal-200',
+  },
+  branch_manager: {
+    tabActive: 'bg-blue-50 text-blue-800 border-blue-200',
+    tabCount: 'bg-blue-100 text-blue-700',
+    badge: 'bg-blue-50 text-blue-800 border-blue-200',
+  },
+  doctor: {
+    tabActive: 'bg-sky-50 text-sky-800 border-sky-200',
+    tabCount: 'bg-sky-100 text-sky-700',
+    badge: 'bg-sky-50 text-sky-800 border-sky-200',
+  },
+  receptionist: {
+    tabActive: 'bg-amber-50 text-amber-800 border-amber-200',
+    tabCount: 'bg-amber-100 text-amber-700',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+}
 const ACADEMIC_RANKS = [
   'BS. CKI',
   'BS. CKII',
@@ -112,7 +145,21 @@ export default function ClinicStaffPage() {
   const [modal, setModal] = useState<'create' | 'edit' | null>(null)
   const [selected, setSelected] = useState<any>(null)
   const [form, setForm] = useState<any>(EMPTY)
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
+  const [modalError, setModalError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
+  const errClass = (field: string) =>
+    fieldErrors[field] ? 'border-rose-500 ring-1 ring-rose-200 hover:border-rose-600 focus:border-rose-600' : ''
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -155,6 +202,7 @@ export default function ClinicStaffPage() {
 
   const openCreate = () => {
     setSelected(null)
+    setPendingAvatarFile(null)
     const initialBranchId = branches[0]?.id || ''
     setForm({
       ...EMPTY,
@@ -163,11 +211,14 @@ export default function ClinicStaffPage() {
       primaryBranchId: initialBranchId,
     })
     setError('')
+    setModalError('')
+    setFieldErrors({})
     setModal('create')
   }
 
   const openEdit = (row: any) => {
     setSelected(row)
+    setPendingAvatarFile(null)
     const doc = row.doctor || {}
     const primaryId = row.branchId || row.branch?.id || branches[0]?.id || ''
 
@@ -195,14 +246,18 @@ export default function ClinicStaffPage() {
       isFeatured: doc.isFeatured ?? false,
     })
     setError('')
+    setModalError('')
+    setFieldErrors({})
     setModal('edit')
   }
 
   const toggleBranch = (bId: string) => {
+    clearFieldError('branchId')
     setForm((prev: any) => ({ ...prev, branchIds: [bId], primaryBranchId: bId, branchId: bId }))
   }
 
   const toggleSpecialty = (id: string) => {
+    clearFieldError('specialtyIds')
     setForm((prev: any) => {
       const ids = prev.specialtyIds.includes(id)
         ? prev.specialtyIds.filter((value: string) => value !== id)
@@ -213,30 +268,59 @@ export default function ClinicStaffPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.fullName.trim() || !form.email.trim()) return setError('Vui lòng nhập họ tên và email.')
-    if (modal === 'create' && form.password.length < 6)
-      return setError('Mật khẩu phải có ít nhất 6 ký tự.')
-    if (!['admin', 'chain_manager'].includes(form.role) && !form.branchId)
-      return setError('Vui lòng chọn chi nhánh làm việc.')
+    if (saving) return
+    const nextErrors: Record<string, string> = {}
+    if (!form.fullName.trim()) nextErrors.fullName = 'Vui lòng nhập họ và tên.'
+    if (!form.email.trim()) nextErrors.email = 'Vui lòng nhập email.'
+    if (modal === 'create' && form.password.length < 6) {
+      nextErrors.password = 'Mật khẩu phải có ít nhất 6 ký tự.'
+    }
+    if (!['admin', 'chain_manager'].includes(form.role) && !form.branchId) {
+      nextErrors.branchId = 'Vui lòng chọn chi nhánh làm việc.'
+    }
     if (form.role === 'doctor') {
-      if (!form.academicRank || !form.licenseNumber.trim()) return setError('Vui lòng nhập học hàm / học vị và số CCHN.')
-      if (!form.specialtyIds.length || !form.specialtyIds.includes(form.primarySpecialtyId)) return setError('Vui lòng chọn chuyên khoa và một chuyên khoa chính.')
-      if (form.consultationFee === '' || !Number.isFinite(Number(form.consultationFee)) || Number(form.consultationFee) < 0) return setError('Vui lòng nhập phí khám hợp lệ.')
-      if (form.isOnlineConsultationEnabled && form.onlineConsultationFee === '') return setError('Vui lòng nhập phí tư vấn trực tuyến.')
-      if (form.onlineConsultationFee !== '' && (!Number.isFinite(Number(form.onlineConsultationFee)) || Number(form.onlineConsultationFee) < 0)) return setError('Phí tư vấn phải là số không âm.')
-      if (form.experienceYears === '' || !Number.isInteger(Number(form.experienceYears)) || Number(form.experienceYears) < 0) return setError('Kinh nghiệm phải là số năm nguyên, không âm.')
+      if (!form.avatarUrl && !pendingAvatarFile) nextErrors.avatarUrl = 'Vui lòng tải lên ảnh đại diện bác sĩ.'
+      if (!form.academicRank) nextErrors.academicRank = 'Vui lòng chọn học hàm / học vị.'
+      if (!form.licenseNumber.trim()) nextErrors.licenseNumber = 'Vui lòng nhập số CCHN.'
+      if (form.experienceYears === '' || !Number.isInteger(Number(form.experienceYears)) || Number(form.experienceYears) < 0) {
+        nextErrors.experienceYears = 'Nhập số năm nguyên ≥ 0.'
+      }
+      if (!form.specialtyIds.length) nextErrors.specialtyIds = 'Vui lòng chọn ít nhất một chuyên khoa.'
+      if (form.consultationFee === '' || !Number.isFinite(Number(form.consultationFee)) || Number(form.consultationFee) < 0) {
+        nextErrors.consultationFee = 'Vui lòng nhập phí khám hợp lệ.'
+      }
+      if (form.isOnlineConsultationEnabled && (form.onlineConsultationFee === '' || !Number.isFinite(Number(form.onlineConsultationFee)) || Number(form.onlineConsultationFee) < 0)) {
+        nextErrors.onlineConsultationFee = 'Vui lòng nhập phí tư vấn trực tuyến.'
+      }
+      if (!form.biography.trim()) nextErrors.biography = 'Vui lòng nhập giới thiệu bác sĩ.'
     }
 
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      setModalError('Vui lòng kiểm tra và điền đầy đủ các trường bắt buộc được đánh dấu đỏ.')
+      return
+    }
+
+    setFieldErrors({})
+    setModalError('')
     setSaving(true)
     setError('')
     try {
+      let avatarUrl = form.avatarUrl || null
+      if (pendingAvatarFile) {
+        const uploaded = await uploadMediaFile(pendingAvatarFile)
+        if (!uploaded?.url) throw new Error('Không nhận được URL ảnh đại diện từ máy chủ.')
+        avatarUrl = uploaded.url
+        setForm((prev: any) => ({ ...prev, avatarUrl: uploaded.url }))
+        setPendingAvatarFile(null)
+      }
       const primaryId = form.branchId
       const payload: any = {
         fullName: form.fullName.trim(),
         email: form.email.trim(),
         role: form.role,
         isBlocked: form.isBlocked,
-        avatarUrl: form.avatarUrl || null,
+        avatarUrl,
         ...(form.phoneNumber ? { phoneNumber: form.phoneNumber.trim() } : {}),
         ...(form.password ? { password: form.password } : {}),
         branchId: ['admin', 'chain_manager'].includes(form.role) ? undefined : primaryId,
@@ -247,7 +331,7 @@ export default function ClinicStaffPage() {
         payload.experienceYears = Number(form.experienceYears) || 0
         payload.biography = form.biography.trim()
         payload.specialtyIds = form.specialtyIds.map(Number)
-        payload.primarySpecialtyId = Number(form.primarySpecialtyId)
+        payload.primarySpecialtyId = Number(form.specialtyIds.includes(form.primarySpecialtyId) ? form.primarySpecialtyId : form.specialtyIds[0])
         payload.consultationFee = Number(form.consultationFee)
         payload.onlineConsultationFee = form.onlineConsultationFee === '' ? null : Number(form.onlineConsultationFee)
         payload.isOnlineConsultationEnabled = form.isOnlineConsultationEnabled
@@ -265,7 +349,7 @@ export default function ClinicStaffPage() {
       setModal(null)
       await load()
     } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Không lưu được nhân sự.')
+      setModalError(err?.response?.data?.message || err?.message || 'Không lưu được nhân sự.')
     } finally {
       setSaving(false)
     }
@@ -302,6 +386,8 @@ export default function ClinicStaffPage() {
       id === 'all'
         ? rows.length
         : rows.filter((r) => String(r.role || r.userType).toLowerCase() === id).length,
+    activeClassName: ROLE_COLOR_MAP[id]?.tabActive,
+    activeCountClassName: ROLE_COLOR_MAP[id]?.tabCount,
   }))
 
   return (
@@ -421,7 +507,7 @@ export default function ClinicStaffPage() {
                         <p className="mt-1 text-[11px] text-slate-400">Ngày tạo: {formatAccountDate(row.createdAt)}</p>
                     </td>}
                     <td className="px-5 py-3.5 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${ROLE_COLOR_MAP[roleKey]?.badge || 'bg-slate-50 text-slate-700 border-slate-200'}`}>
                         {ROLE_LABEL[roleKey] || row.role}
                       </span>
                     </td>
@@ -479,13 +565,30 @@ export default function ClinicStaffPage() {
         maxWidth="4xl"
         loading={saving}
       >
-        <form onSubmit={submit} className="space-y-3.5" autoComplete="off">
+        <form onSubmit={submit} noValidate className="space-y-3.5" autoComplete="off">
+          {modalError && (
+            <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
           {/* Avatar hàng đầu gọn gàng */}
           <div className="flex items-center gap-4 pb-3 border-b border-slate-100">
             <ImageUploader
               label="Ảnh đại diện"
+              required={form.role === 'doctor'}
+              errorText={fieldErrors.avatarUrl}
               value={form.avatarUrl}
-              onChange={(url) => setForm({ ...form, avatarUrl: url })}
+              onChange={(url) => {
+                clearFieldError('avatarUrl')
+                setForm({ ...form, avatarUrl: url })
+              }}
+              onFileSelect={(file) => {
+                if (file) clearFieldError('avatarUrl')
+                setPendingAvatarFile(file)
+              }}
+              deferUpload
               aspectRatio="avatar"
             />
             <div className="text-xs text-slate-500">
@@ -502,8 +605,13 @@ export default function ClinicStaffPage() {
               label="Họ và tên"
               name="fullName"
               required
+              error={fieldErrors.fullName}
+              className={errClass('fullName')}
               value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              onChange={(e) => {
+                clearFieldError('fullName')
+                setForm({ ...form, fullName: e.target.value })
+              }}
               placeholder="BS. Nguyễn Văn An"
             />
             <AdminInput
@@ -511,8 +619,13 @@ export default function ClinicStaffPage() {
               name="email"
               type="email"
               required
+              error={fieldErrors.email}
+              className={errClass('email')}
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => {
+                clearFieldError('email')
+                setForm({ ...form, email: e.target.value })
+              }}
               placeholder="doctor@vitacare.local"
               autoComplete="off"
             />
@@ -539,8 +652,13 @@ export default function ClinicStaffPage() {
               name="staff_password"
               type="password"
               required={modal !== 'edit'}
+              error={fieldErrors.password}
+              className={errClass('password')}
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={(e) => {
+                clearFieldError('password')
+                setForm({ ...form, password: e.target.value })
+              }}
               placeholder="••••••••"
               autoComplete="new-password"
             />
@@ -548,7 +666,7 @@ export default function ClinicStaffPage() {
 
           {/* Mỗi nhân sự vận hành chỉ làm việc tại một chi nhánh; tài khoản hệ thống không cần gán chi nhánh. */}
           {['admin', 'chain_manager'].includes(form.role) ? <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Vai trò này có phạm vi toàn hệ thống, không cần gán từng chi nhánh.</p> : form.role === 'doctor' ? (
-            <fieldset className="space-y-2">
+            <fieldset className={`space-y-2 rounded p-2.5 border transition-colors ${fieldErrors.branchId ? 'border-rose-500 bg-rose-50/30 hover:border-rose-600' : 'border-transparent p-0'}`}>
               <legend className="text-xs font-bold text-slate-800">
                 Chi nhánh công tác & khám bệnh <span className="text-rose-500">*</span>
               </legend>
@@ -568,9 +686,10 @@ export default function ClinicStaffPage() {
                   </label>
                 ))}
               </div>
+              {fieldErrors.branchId && <p className="text-[11px] text-rose-600 font-medium">{fieldErrors.branchId}</p>}
             </fieldset>
           ) : (
-          <div className="p-3 rounded border border-slate-200 bg-slate-50/60 space-y-2">
+          <div className={`p-3 rounded border bg-slate-50/60 space-y-2 transition-colors ${fieldErrors.branchId ? 'border-rose-500 bg-rose-50/30 hover:border-rose-600' : 'border-slate-200'}`}>
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-emerald-700" />
@@ -596,11 +715,7 @@ export default function ClinicStaffPage() {
                   <div
                     key={b.id}
                     onClick={() => toggleBranch(b.id)}
-                    className={`flex items-center justify-between p-2.5 rounded border transition-colors cursor-pointer select-none ${
-                      isChecked
-                        ? 'bg-emerald-50/50 border-emerald-300'
-                        : 'bg-white border-slate-200 hover:border-slate-300'
-                    }`}
+                    className="flex items-center justify-between p-2.5 rounded border border-slate-200 bg-white cursor-pointer select-none"
                   >
                     <label
                       className="flex items-center gap-2 cursor-pointer flex-1 min-w-0"
@@ -611,9 +726,9 @@ export default function ClinicStaffPage() {
                         name="staff-branch"
                         checked={isChecked}
                         onChange={() => toggleBranch(b.id)}
-                        className="w-4 h-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 cursor-pointer"
+                        className="w-4 h-4 cursor-pointer"
                       />
-                      <span className={`text-xs truncate ${isChecked ? 'text-emerald-950 font-bold' : 'text-slate-700 font-medium'}`}>
+                      <span className="text-xs truncate text-slate-700 font-medium">
                         {b.name}
                       </span>
                     </label>
@@ -640,33 +755,47 @@ export default function ClinicStaffPage() {
                 <AdminSelect
                   label="Học hàm / Học vị"
                   required
+                  error={fieldErrors.academicRank}
+                  className={errClass('academicRank')}
                   placeholder="-- Chọn học hàm / học vị --"
                   value={form.academicRank}
-                  onChange={(e) => setForm({ ...form, academicRank: e.target.value })}
+                  onChange={(e) => {
+                    clearFieldError('academicRank')
+                    setForm({ ...form, academicRank: e.target.value })
+                  }}
                   options={ACADEMIC_RANKS.map((r) => ({ value: r, label: r }))}
                 />
                 <AdminInput
                   label="Số CCHN"
                   required
+                  error={fieldErrors.licenseNumber}
                   name="licenseNumber"
                   value={form.licenseNumber}
-                  onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })}
+                  onChange={(e) => {
+                    clearFieldError('licenseNumber')
+                    setForm({ ...form, licenseNumber: e.target.value })
+                  }}
                   placeholder="CCHN-12345"
-                  className="font-mono"
+                  className={`font-mono ${errClass('licenseNumber')}`}
                   autoComplete="off"
                 />
                 <AdminInput
                   label="Kinh nghiệm (năm)"
                   required
+                  error={fieldErrors.experienceYears}
+                  className={errClass('experienceYears')}
                   type="number"
                   min="0"
                   step="1"
                   value={form.experienceYears}
-                  onChange={(e) => setForm({ ...form, experienceYears: e.target.value })}
+                  onChange={(e) => {
+                    clearFieldError('experienceYears')
+                    setForm({ ...form, experienceYears: e.target.value })
+                  }}
                 />
               </div>
 
-              <fieldset className="space-y-2">
+              <fieldset className={`space-y-2 rounded transition-colors ${fieldErrors.specialtyIds ? 'p-2.5 border border-rose-500 bg-rose-50/30 hover:border-rose-600' : ''}`}>
                 <legend className="text-xs font-bold text-slate-800">Chuyên khoa <span className="text-rose-500">*</span></legend>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                   {specialties.filter((s) => s.isActive !== false || form.specialtyIds.includes(String(s.id))).map((s) => (
@@ -676,17 +805,22 @@ export default function ClinicStaffPage() {
                     </label>
                   ))}
                 </div>
+                {fieldErrors.specialtyIds && <p className="text-[11px] text-rose-600 font-medium">{fieldErrors.specialtyIds}</p>}
               </fieldset>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <AdminSelect label="Chuyên khoa chính" required value={form.primarySpecialtyId}
-                  onChange={(e) => setForm({ ...form, primarySpecialtyId: e.target.value })}
-                  placeholder="-- Chọn chuyên khoa chính --"
-                  options={specialties.filter((s) => s.isActive !== false && form.specialtyIds.includes(String(s.id))).map((s) => ({ value: String(s.id), label: s.name }))} />
+              <div className="grid gap-3 sm:grid-cols-2">
                 <AdminInput label="Phí khám (VNĐ)" type="number" required min="0" max="9999999999.99" step="0.01"
-                  value={form.consultationFee} onChange={(e) => setForm({ ...form, consultationFee: e.target.value })} placeholder="250000" />
+                  error={fieldErrors.consultationFee} className={errClass('consultationFee')}
+                  value={form.consultationFee} onChange={(e) => {
+                    clearFieldError('consultationFee')
+                    setForm({ ...form, consultationFee: e.target.value })
+                  }} placeholder="250000" />
                 <AdminInput label="Phí tư vấn trực tuyến (VNĐ)" type="number" required={form.isOnlineConsultationEnabled} min="0" max="9999999999.99" step="0.01"
+                  error={fieldErrors.onlineConsultationFee} className={errClass('onlineConsultationFee')}
                   disabled={!form.isOnlineConsultationEnabled} value={form.onlineConsultationFee}
-                  onChange={(e) => setForm({ ...form, onlineConsultationFee: e.target.value })} placeholder="200000" />
+                  onChange={(e) => {
+                    clearFieldError('onlineConsultationFee')
+                    setForm({ ...form, onlineConsultationFee: e.target.value })
+                  }} placeholder="200000" />
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -707,8 +841,14 @@ export default function ClinicStaffPage() {
               <div>
                 <AdminTextarea
                   label="Giới thiệu bác sĩ & Thế mạnh điều trị"
+                  required
+                  error={fieldErrors.biography}
+                  className={errClass('biography')}
                   value={form.biography}
-                  onChange={(e) => setForm({ ...form, biography: e.target.value })}
+                  onChange={(e) => {
+                    clearFieldError('biography')
+                    setForm({ ...form, biography: e.target.value })
+                  }}
                   placeholder="Kinh nghiệm chuyên môn, quá trình công tác, thế mạnh điều trị..."
                   rows={2}
                 />

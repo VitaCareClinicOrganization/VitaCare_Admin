@@ -37,7 +37,7 @@ export function sourceCreatorLabel(appointment: any): string {
     return `${creator} (Tại quầy)`
   }
   if (src === 'clinic') {
-    return 'Lễ tân (Tại quầy)'
+    return 'Nhân viên tiếp nhận (Tại quầy)'
   }
   return 'Bệnh nhân (Đặt online)'
 }

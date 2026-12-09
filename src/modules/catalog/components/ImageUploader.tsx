@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useId } from 'react'
+import { useEffect, useRef, useState, useId } from 'react'
 import { Upload, Trash2, Image as ImageIcon, Loader2 } from 'lucide-react'
 import { resolveMediaUrl } from '@/lib/api-client'
 import { uploadMediaFile } from '@/modules/admin/services/media'
@@ -8,26 +8,51 @@ import { uploadMediaFile } from '@/modules/admin/services/media'
 interface ImageUploaderProps {
   value?: string
   onChange: (url: string) => void
+  onFileSelect?: (file: File | null) => void
+  deferUpload?: boolean
   label?: string
   placeholder?: string
   aspectRatio?: 'square' | 'wide' | 'avatar' | 'icon' | 'logo'
   className?: string
   disabled?: boolean
+  required?: boolean
+  errorText?: string
 }
 
 export default function ImageUploader({
   value,
   onChange,
+  onFileSelect,
+  deferUpload = false,
   label = 'Hình ảnh',
   placeholder = 'Kéo thả hoặc nhấp để chọn ảnh (JPG, PNG, WebP)',
   aspectRatio = 'square',
   className = '',
   disabled = false,
+  required = false,
+  errorText = '',
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const objectUrlRef = useRef<string | null>(null)
   const inputId = useId()
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current)
+        objectUrlRef.current = null
+      }
+    }
+  }, [])
+
+  const revokePreview = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }
 
   const handleFile = async (file: File) => {
     if (!file) return
@@ -40,8 +65,17 @@ export default function ImageUploader({
       return
     }
 
-    setUploading(true)
     setError('')
+    if (deferUpload || onFileSelect) {
+      revokePreview()
+      const previewUrl = URL.createObjectURL(file)
+      objectUrlRef.current = previewUrl
+      onFileSelect?.(file)
+      onChange(previewUrl)
+      return
+    }
+
+    setUploading(true)
     try {
       const res = await uploadMediaFile(file)
       if (res?.url) {
@@ -71,7 +105,11 @@ export default function ImageUploader({
 
   return (
     <div className={label ? `space-y-1.5 ${className}` : className}>
-      {label && <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700">{label}</label>}
+      {label && (
+        <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700">
+          {label} {required && <span className="text-rose-500">*</span>}
+        </label>
+      )}
 
       {fullUrl ? (
         <div
@@ -103,7 +141,11 @@ export default function ImageUploader({
             <button
               type="button"
               disabled={disabled || uploading}
-              onClick={() => onChange('')}
+              onClick={() => {
+                revokePreview()
+                onFileSelect?.(null)
+                onChange('')
+              }}
               className="p-1 bg-rose-600/90 hover:bg-rose-600 text-white rounded shadow-xs text-xs font-semibold flex items-center justify-center cursor-pointer"
               title="Xóa ảnh"
             >
@@ -126,7 +168,11 @@ export default function ImageUploader({
           onKeyDown={e => { if (aspectRatio === 'logo' && !disabled && !uploading && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); inputRef.current?.click() } }}
           onDragOver={handleDragOver}
           onClick={() => !disabled && !uploading && inputRef.current?.click()}
-          className={`relative border-2 border-dashed border-slate-200 hover:border-emerald-500 bg-slate-50/50 hover:bg-emerald-50/20 rounded transition flex flex-col items-center justify-center p-1.5 cursor-pointer text-center ${
+          className={`relative border-2 border-dashed rounded transition flex flex-col items-center justify-center p-1.5 cursor-pointer text-center ${
+            errorText || error
+              ? 'border-rose-500 bg-rose-50/40 hover:border-rose-600'
+              : 'border-slate-200 hover:border-emerald-500 bg-slate-50/50 hover:bg-emerald-50/20'
+          } ${
             aspectRatio === 'logo' ? 'h-20 w-20 shrink-0' : aspectRatio === 'icon'
               ? 'h-[30px] w-[30px] shrink-0'
               : aspectRatio === 'avatar'
@@ -180,7 +226,7 @@ export default function ImageUploader({
         }}
       />
 
-      {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
+      {(errorText || error) && <p className="text-xs text-rose-600 font-medium">{errorText || error}</p>}
     </div>
   )
 }

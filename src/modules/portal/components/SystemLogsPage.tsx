@@ -357,30 +357,28 @@ export default function SystemLogsPage() {
       {/* NỘI DUNG BẢNG: TAB NHẬT KÝ ĐĂNG NHẬP */}
       {activeTab === 'LOGINS' ? (
         <AdminTableCard>
-          <AdminTable minWidth="min-w-[850px]">
+          <AdminTable minWidth="min-w-[680px]">
             <AdminTableHead
               columns={[
                 'Thời điểm đăng nhập',
                 'Tài khoản / Người dùng',
-                'Số điện thoại',
                 'Vai trò hệ thống',
                 'Cơ sở / Chi nhánh',
-                'Trạng thái tài khoản',
-                { label: 'Kênh truy cập', align: 'right' },
+                { label: 'Trạng thái', align: 'right' },
               ]}
             />
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <AdminTableLoading colSpan={7} message="Đang tải nhật ký đăng nhập…" />
+                <AdminTableLoading colSpan={5} message="Đang tải nhật ký đăng nhập…" />
               ) : error ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-rose-600">
+                  <td colSpan={5} className="px-5 py-12 text-center text-rose-600">
                     <AlertTriangle className="w-6 h-6 mx-auto mb-2 text-rose-500" />
                     <p className="text-xs font-semibold">{error}</p>
                   </td>
                 </tr>
               ) : filteredLogins.length === 0 ? (
-                <AdminTableEmpty colSpan={7} message="Không tìm thấy lịch sử đăng nhập nào phù hợp." />
+                <AdminTableEmpty colSpan={5} message="Không tìm thấy lịch sử đăng nhập nào phù hợp." />
               ) : (
                 filteredLogins.map((item) => {
                   const roleKey = String(item.role || '').toUpperCase()
@@ -419,7 +417,7 @@ export default function SystemLogsPage() {
                       {/* Tài khoản / Người dùng */}
                       <td className="px-3.5 sm:px-5 py-3">
                         <div className="flex items-center gap-2.5">
-                          <div className="grid h-8 w-8 place-items-center rounded bg-emerald-100 text-[11px] font-bold text-emerald-800 shrink-0">
+                          <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-800 shrink-0">
                             {initials}
                           </div>
                           <div className="min-w-0">
@@ -434,18 +432,6 @@ export default function SystemLogsPage() {
                             )}
                           </div>
                         </div>
-                      </td>
-
-                      {/* Số điện thoại */}
-                      <td className="px-3.5 sm:px-5 py-3 text-slate-600 whitespace-nowrap tabular-nums">
-                        {item.phone ? (
-                          <span className="flex items-center gap-1 text-slate-700">
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            <span>{item.phone}</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
                       </td>
 
                       {/* Vai trò */}
@@ -466,7 +452,7 @@ export default function SystemLogsPage() {
                       </td>
 
                       {/* Trạng thái tài khoản */}
-                      <td className="px-3.5 sm:px-5 py-3 whitespace-nowrap">
+                      <td className="px-3.5 sm:px-5 py-3 text-right whitespace-nowrap">
                         {item.status === 'ACTIVE' ? (
                           <span className="inline-flex items-center gap-1 rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
                             <CheckCircle2 className="w-3 h-3" /> Hoạt động
@@ -476,13 +462,6 @@ export default function SystemLogsPage() {
                             <Lock className="w-3 h-3" /> Bị khóa
                           </span>
                         )}
-                      </td>
-
-                      {/* Kênh */}
-                      <td className="px-3.5 sm:px-5 py-3 text-right whitespace-nowrap text-slate-500">
-                        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                          Web Portal
-                        </span>
                       </td>
                     </tr>
                   )

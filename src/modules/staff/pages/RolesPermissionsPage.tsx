@@ -132,8 +132,8 @@ const SYSTEM_STAFF_ROLES: RoleDef[] = [
   },
   {
     id: 'receptionist',
-    label: 'Lễ tân tiếp đón',
-    shortLabel: 'Lễ tân',
+    label: 'Nhân viên tiếp nhận',
+    shortLabel: 'Nhân viên tiếp nhận',
     scope: 'Bàn tiếp đón & Quầy',
     icon: DoorOpen,
     badgeTone: 'amber',
@@ -156,26 +156,36 @@ const TABLE_COLUMNS = [
   { label: 'Phân quyền', align: 'right' as const },
 ]
 
-const ROLE_BADGE_MAP: Record<string, { badge: string; iconColor: string }> = {
+const ROLE_BADGE_MAP: Record<string, { badge: string; iconColor: string; tabActive: string; tabCount: string }> = {
   admin: {
-    badge: 'bg-slate-100 text-slate-700 border-slate-200/90',
-    iconColor: 'text-slate-500',
+    badge: 'bg-violet-50 text-violet-800 border-violet-200',
+    iconColor: 'text-violet-600',
+    tabActive: 'bg-violet-50 text-violet-800 border-violet-200',
+    tabCount: 'bg-violet-100 text-violet-700',
   },
   chain_manager: {
-    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    iconColor: 'text-emerald-600',
+    badge: 'bg-teal-50 text-teal-800 border-teal-200',
+    iconColor: 'text-teal-600',
+    tabActive: 'bg-teal-50 text-teal-800 border-teal-200',
+    tabCount: 'bg-teal-100 text-teal-700',
   },
   branch_manager: {
-    badge: 'bg-slate-100 text-slate-700 border-slate-200/90',
-    iconColor: 'text-slate-500',
+    badge: 'bg-blue-50 text-blue-800 border-blue-200',
+    iconColor: 'text-blue-600',
+    tabActive: 'bg-blue-50 text-blue-800 border-blue-200',
+    tabCount: 'bg-blue-100 text-blue-700',
   },
   doctor: {
-    badge: 'bg-slate-100 text-slate-700 border-slate-200/90',
-    iconColor: 'text-slate-500',
+    badge: 'bg-sky-50 text-sky-800 border-sky-200',
+    iconColor: 'text-sky-600',
+    tabActive: 'bg-sky-50 text-sky-800 border-sky-200',
+    tabCount: 'bg-sky-100 text-sky-700',
   },
   receptionist: {
-    badge: 'bg-slate-100 text-slate-700 border-slate-200/90',
-    iconColor: 'text-slate-500',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+    iconColor: 'text-amber-600',
+    tabActive: 'bg-amber-50 text-amber-800 border-amber-200',
+    tabCount: 'bg-amber-100 text-amber-700',
   },
 }
 
@@ -266,11 +276,19 @@ export default function RolesPermissionsPage() {
   }
 
   const filterTabs = [
-    { id: 'all', label: 'Tất cả nhân sự', count: rows.length },
+    {
+      id: 'all',
+      label: 'Tất cả nhân sự',
+      count: rows.length,
+      activeClassName: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      activeCountClassName: 'bg-emerald-100 text-emerald-700',
+    },
     ...SYSTEM_STAFF_ROLES.map((r) => ({
       id: r.id,
       label: r.shortLabel,
       count: counts[r.id] ?? 0,
+      activeClassName: ROLE_BADGE_MAP[r.id]?.tabActive,
+      activeCountClassName: ROLE_BADGE_MAP[r.id]?.tabCount,
     })),
   ]
 
@@ -308,7 +326,7 @@ export default function RolesPermissionsPage() {
       {/* Bảng Nhân sự & Gán vai trò (RBAC Role Assignment Table) */}
       <AdminTableCard>
         <div className="border-b border-slate-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <FilterTabs tabs={filterTabs} active={filter} onChange={(id) => setFilter(id)} tone="dark" />
+          <FilterTabs tabs={filterTabs} active={filter} onChange={(id) => setFilter(id)} tone="soft" />
           <div className="relative w-full sm:w-72 md:w-80 shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input

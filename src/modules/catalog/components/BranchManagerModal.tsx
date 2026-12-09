@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { apiErrorMessage } from '@/lib/api-client'
-import { assignBranchManager, getBranchManagerOptions, type BranchManagerOptions } from '../services/catalogService'
+import { assignBranchManager, getBranchManagerOptions, removeBranchManager, type BranchManagerOptions } from '../services/catalogService'
 
 export default function BranchManagerModal({ branch, onClose, onAssigned }: {
   branch: { id: number; name: string }; onClose: () => void; onAssigned: () => void | Promise<void>
@@ -13,6 +13,7 @@ export default function BranchManagerModal({ branch, onClose, onAssigned }: {
   const [managerId, setManagerId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const dialog = useRef<HTMLFormElement>(null)
@@ -27,7 +28,7 @@ export default function BranchManagerModal({ branch, onClose, onAssigned }: {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !latest.current.saving) latest.current.onClose()
       if (event.key !== 'Tab') return
-      const elements = dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)')
+      const elements = dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)')
       if (!elements?.length) return
       const first = elements[0], last = elements[elements.length - 1]
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
@@ -68,19 +69,40 @@ export default function BranchManagerModal({ branch, onClose, onAssigned }: {
       </header>
       <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm [scrollbar-gutter:stable]">
         <div><p className="text-slate-500">Chi nhánh</p><p title={branch.name} className="mt-1 h-10 line-clamp-2 break-words font-semibold text-slate-900">{branch.name}</p></div>
-        <div><p className="text-slate-500">Người quản lý hiện tại</p><p className="mt-1 h-10 line-clamp-2 break-words font-medium text-slate-800">{data ? data.currentManagers.map(manager => `${manager.fullName || manager.email || 'Chưa có tên'}${manager.isBlocked || manager.status !== 'ACTIVE' ? ' (không hoạt động)' : ''}`).join(', ') || 'Chưa bổ nhiệm' : loading ? 'Đang tải…' : 'Chưa tải được'}</p></div>
-        <div><label htmlFor="branch-manager-search" className="mb-1 block font-medium text-slate-700">Tìm người quản lý</label><input id="branch-manager-search" value={query} disabled={saving} onChange={event => { setQuery(event.target.value); setManagerId(''); setLoading(true) }} placeholder="Nhập họ tên hoặc email" className="h-10 w-full rounded border border-slate-300 px-3 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15" /></div>
-        <div className="min-w-0"><label htmlFor="branch-manager-select" className="mb-1 block font-medium text-slate-700">Người được bổ nhiệm <span className="text-rose-600">*</span></label><select id="branch-manager-select" required disabled={loading || saving || !data?.branch.isActive} value={managerId} onChange={event => setManagerId(event.target.value)} className="h-10 min-w-0 w-full max-w-full truncate rounded border border-slate-300 px-3 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15 disabled:bg-slate-50">
-          <option value="">{loading ? 'Đang tải danh sách…' : 'Chọn người quản lý'}</option>
-          {data?.candidates.map(manager => <option key={manager.id} value={manager.id}>{manager.fullName || manager.email || 'Chưa có tên'}{manager.fullName && manager.email ? ` — ${manager.email}` : ''}</option>)}
-        </select></div>
-        <div role="status" aria-live="polite" className="h-14 overflow-y-auto text-xs leading-5 text-slate-600">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-slate-500">Người quản lý hiện tại</p>
+            {!!data?.currentManagers.length && <button type="button" disabled={saving || loading} onClick={async () => {
+              if (saving || loading) return
+              setSaving(true); setRemoving(true); setError('')
+              try {
+                await removeBranchManager(branch.id, data.currentManagers.map(manager => manager.id))
+                await onAssigned()
+              } catch (cause) { setError(apiErrorMessage(cause, 'Không thể gỡ bổ nhiệm người quản lý.')) }
+              finally { setSaving(false); setRemoving(false) }
+            }} className="inline-flex min-h-9 items-center justify-center gap-2 rounded border border-rose-200 px-3 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+              {removing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{removing ? 'Đang gỡ…' : 'Gỡ bổ nhiệm'}
+            </button>}
+          </div>
+          <p className="mt-1 min-h-10 break-words font-medium text-slate-800">{data ? data.currentManagers.map(manager => `${manager.fullName || manager.email || 'Chưa có tên'}${manager.isBlocked || manager.status !== 'ACTIVE' ? ' (không hoạt động)' : ''}`).join(', ') || 'Chưa bổ nhiệm' : loading ? 'Đang tải…' : 'Chưa tải được'}</p>
+        </div>
+        <div><label htmlFor="branch-manager-search" className="mb-1 block font-medium text-slate-700">Tìm người quản lý</label><input id="branch-manager-search" value={query} disabled={saving} onChange={event => { setQuery(event.target.value); setManagerId(''); setLoading(true) }} placeholder="Nhập họ tên hoặc email" className="h-10 w-full rounded border border-slate-300 bg-white px-3 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none" /></div>
+        <fieldset disabled={loading || saving || !data?.branch.isActive} className="min-w-0">
+          <legend className="mb-1 font-medium text-slate-700">Người được bổ nhiệm <span className="text-rose-600">*</span></legend>
+          {!loading && !!data?.candidates.length && <div className="max-h-44 overflow-y-auto rounded border border-slate-300 bg-white divide-y divide-slate-200">
+            {data.candidates.map(manager => <label key={manager.id} className={`flex min-w-0 cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-slate-50 ${managerId === manager.id ? 'bg-emerald-50' : ''}`}>
+              <input type="radio" name="branch-manager" required value={manager.id} checked={managerId === manager.id} onChange={() => setManagerId(manager.id)} className="h-4 w-4 shrink-0 accent-emerald-700" />
+              <span className="min-w-0 break-words"><span className="block font-medium text-slate-900">{manager.fullName || 'Chưa có tên'}</span><span className="block text-xs text-slate-500">{manager.email || 'Chưa có email'}</span></span>
+            </label>)}
+          </div>}
+        </fieldset>
+        <div role="status" aria-live="polite" className="min-h-5 text-xs leading-5 text-slate-600">
           {loading ? <span className="inline-flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" />Đang tìm người quản lý…</span>
             : data && !data.branch.isActive ? <p className="text-rose-700">Chi nhánh đã ngừng hoạt động, không thể bổ nhiệm.</p>
             : data && !data.candidates.length ? <p>{query.trim() ? 'Không tìm thấy người phù hợp. Thử họ tên hoặc email khác.' : 'Chưa có quản lý khả dụng. Cần tài khoản quản lý chưa phụ trách chi nhánh khác.'}</p>
-            : data ? <p>Chọn người quản lý trong danh sách để tiếp tục.</p> : null}
+            : data ? <p>Tìm thấy {data.candidates.length} người phù hợp. Chọn một người ở trên để bổ nhiệm.</p> : null}
         </div>
-        <p className="text-xs leading-5 text-slate-500">Mỗi chi nhánh có tối đa một quản lý chính; mỗi người phụ trách tối đa một chi nhánh. Khi thay người, tài khoản quản lý cũ được giữ để phân công sau.</p>
+        <p className="text-xs leading-5 text-slate-500">Mỗi chi nhánh có tối đa một quản lý chính; mỗi người phụ trách tối đa một chi nhánh. Gỡ bổ nhiệm để chuyển người quản lý sang chi nhánh khác. Tài khoản vẫn được giữ lại.</p>
         {error && <div role="alert" className="rounded bg-rose-50 p-3 text-rose-700"><p>{error}</p><button type="button" disabled={saving} onClick={() => { setManagerId(''); setReload(value => value + 1) }} className="mt-2 underline underline-offset-2">Tải lại danh sách</button></div>}
       </div>
       <footer className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3">

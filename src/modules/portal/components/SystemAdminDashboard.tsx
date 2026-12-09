@@ -60,7 +60,7 @@ export default function SystemAdminDashboard() {
   const metrics = [
     { title: 'Chi nhánh hoạt động', value: summary ? `${summary.branchesCount} cơ sở` : '—', detail: 'Cơ sở đang được kích hoạt', icon: Building2, color: 'bg-blue-50 text-blue-700' },
     { title: 'Tài khoản quản lý', value: summary ? `${summary.managersCount + summary.chainManagersCount} tài khoản` : '—', detail: summary ? `${summary.chainManagersCount} Toàn chuỗi · ${summary.managersCount} Chi nhánh` : 'Chưa có dữ liệu', icon: UserCheck, color: 'bg-violet-50 text-violet-700' },
-    { title: 'Bác sĩ & Nhân sự', value: summary ? `${summary.doctorsCount + summary.staffCount} nhân sự` : '—', detail: summary ? `${summary.doctorsCount} Bác sĩ · ${summary.staffCount} Lễ tân` : 'Chưa có dữ liệu', icon: Users, color: 'bg-slate-100 text-slate-700' },
+    { title: 'Bác sĩ & Nhân sự', value: summary ? `${summary.doctorsCount + summary.staffCount} nhân sự` : '—', detail: summary ? `${summary.doctorsCount} Bác sĩ · ${summary.staffCount} Nhân viên tiếp nhận` : 'Chưa có dữ liệu', icon: Users, color: 'bg-slate-100 text-slate-700' },
     { title: 'Sự kiện lỗi / cảnh báo', value: summary ? `${summary.errorCount24h} sự kiện` : '—', detail: 'Outbox tạo trong 24 giờ qua, còn lỗi', icon: AlertTriangle, color: 'bg-rose-50 text-rose-700' },
   ]
 

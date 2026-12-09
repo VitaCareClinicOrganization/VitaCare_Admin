@@ -4,22 +4,41 @@ import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '../../../../common/hooks/useAuth'
 
-export default function AuthGuard({ children, allowedRoles }) {
+const STAFF_ROLES = ['admin', 'chain_manager', 'branch_manager', 'doctor', 'receptionist']
+
+function homePathForRole(role: string): string {
+  if (role === 'doctor') return '/doctor'
+  if (role === 'receptionist') return '/reception'
+  if (['admin', 'chain_manager', 'branch_manager'].includes(role)) return '/dashboard'
+  return '/login'
+}
+
+export default function AuthGuard({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
   const pathname = usePathname()
   const router = useRouter()
   const { isAuthenticated, isInitializing, role } = useAuth()
 
-  const wrongRole = Boolean(allowedRoles?.length && !allowedRoles.includes(role))
+  const normalizedRole = String(role || '').trim().toLowerCase()
+  const isStaff = STAFF_ROLES.includes(normalizedRole)
+  const wrongRole = Boolean(allowedRoles?.length && !allowedRoles.includes(normalizedRole))
 
   useEffect(() => {
     if (isInitializing) return
-    if (!isAuthenticated) {
-      sessionStorage.setItem('medilink:navigation:/login', JSON.stringify({ from: pathname, message: 'Vui lòng đăng nhập để tiếp tục.' }))
+    if (!isAuthenticated || !isStaff) {
+      sessionStorage.setItem(
+        'medilink:navigation:/login',
+        JSON.stringify({
+          from: pathname,
+          message: !isAuthenticated
+            ? 'Vui lòng đăng nhập để tiếp tục.'
+            : 'Chỉ nhân viên phòng khám mới có quyền truy cập trang này.',
+        }),
+      )
       router.replace('/login')
     } else if (wrongRole) {
-      router.replace('/dashboard')
+      router.replace(homePathForRole(normalizedRole))
     }
-  }, [isAuthenticated, isInitializing, pathname, router, wrongRole])
+  }, [isAuthenticated, isInitializing, isStaff, normalizedRole, pathname, router, wrongRole])
 
   if (isInitializing) {
     return (
@@ -29,6 +48,6 @@ export default function AuthGuard({ children, allowedRoles }) {
     )
   }
 
-  if (!isAuthenticated || wrongRole) return null
+  if (!isAuthenticated || !isStaff || wrongRole) return null
   return children
 }

@@ -380,7 +380,7 @@ export default function ReceptionDetailModal({
                   )}
                   {isOnlinePaid && (
                     <div className="mt-1 pt-1.5 border-t border-emerald-200/70 text-[11px] text-emerald-800">
-                      ✓ Đã nhận diện thanh toán trước. Bỏ qua bước thu tiền tại quầy. Lễ tân chọn phòng và bấm <strong>Xác nhận tiếp đón</strong>.
+                      ✓ Đã nhận diện thanh toán trước. Bỏ qua bước thu tiền tại quầy. Nhân viên tiếp nhận chọn phòng và bấm <strong>Xác nhận tiếp đón</strong>.
                     </div>
                   )}
                 </div>

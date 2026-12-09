@@ -1,39 +1,98 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { CalendarClock, Loader2 } from 'lucide-react'
 import { apiRequest, unwrapApiData, apiErrorMessage } from '@/lib/api-client'
 
-export default function PackageReceptionSlotsPanel({ packages }: { packages: any[] }) {
-  const [packageId, setPackageId] = useState('')
+const formatYMD = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export default function PackageReceptionSlotsPanel({
+  packages,
+  selectedPackageId,
+  branchId,
+  branches,
+  embedded = false,
+}: {
+  packages: any[]
+  selectedPackageId?: string | number
+  branchId?: string | number
+  branches?: { id: string | number; name: string }[]
+  embedded?: boolean
+}) {
+  const todayStr = formatYMD(new Date())
+  const defaultToStr = (() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 14)
+    return formatYMD(d)
+  })()
+
+  const [packageId, setPackageId] = useState(selectedPackageId ? String(selectedPackageId) : '')
+  const [targetBranchId, setTargetBranchId] = useState(branchId ? String(branchId) : '')
+  const [from, setFrom] = useState(todayStr)
+  const [to, setTo] = useState(defaultToStr)
+  const [capacity, setCapacity] = useState(5)
+
   const [slots, setSlots] = useState<any[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [capacities, setCapacities] = useState<Record<string, string>>({})
   const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    if (selectedPackageId !== undefined) {
+      setPackageId(selectedPackageId ? String(selectedPackageId) : '')
+      setNotice('')
+      setError('')
+    }
+  }, [selectedPackageId])
+
+  useEffect(() => {
+    if (branchId !== undefined) {
+      setTargetBranchId(branchId ? String(branchId) : '')
+    }
+  }, [branchId])
+
   useEffect(() => {
     if (!packageId) { setSlots([]); return }
     let active = true
     setError('')
-    apiRequest({ method: 'GET', url: '/package-reception-slots', params: { servicePackageId: packageId } })
+    apiRequest({
+      method: 'GET',
+      url: '/package-reception-slots',
+      params: {
+        servicePackageId: packageId,
+        ...(targetBranchId ? { branchId: targetBranchId } : {}),
+      },
+    })
       .then(response => { if (active) { setSlots(unwrapApiData<any[]>(response)); setCapacities({}) } })
       .catch(err => { if (active) setError(apiErrorMessage(err, 'Không tải được khung tiếp nhận')) })
     return () => { active = false }
-  }, [packageId, refresh])
-  const create = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+  }, [packageId, targetBranchId, refresh])
+
+  const create = async () => {
+    if (!packageId || busy) return
     setBusy(true); setError(''); setNotice('')
     try {
-      const result = unwrapApiData<{ count: number }>(await apiRequest({ method: 'POST', url: '/package-reception-slots', data: {
-        servicePackageId: packageId, from: form.get('from'), to: form.get('to'), startTime: form.get('startTime'), endTime: form.get('endTime'),
-        slotDurationMin: Number(form.get('duration')), capacity: Number(form.get('capacity')),
-      } }))
+      const result = unwrapApiData<{ count: number }>(await apiRequest({
+        method: 'POST',
+        url: '/package-reception-slots',
+        data: {
+          servicePackageId: packageId,
+          ...(targetBranchId ? { branchId: Number(targetBranchId) } : {}),
+          from,
+          to,
+          slotDurationMin: 30,
+          capacity: Number(capacity),
+        },
+      }))
       setNotice(`Đã tạo ${result.count} khung tiếp nhận. Các khung đã tồn tại được giữ nguyên.`)
       setRefresh(value => value + 1)
     } catch (err) { setError(apiErrorMessage(err, 'Không tạo được khung tiếp nhận')) }
     finally { setBusy(false) }
   }
+
   const update = async (slot: any, data: Record<string, any>) => {
     setBusy(true); setError(''); setNotice('')
     try {
@@ -43,44 +102,146 @@ export default function PackageReceptionSlotsPanel({ packages }: { packages: any
     } catch (err) { setError(apiErrorMessage(err, 'Không cập nhật được khung tiếp nhận')) }
     finally { setBusy(false) }
   }
-  const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700'
-  const label = 'grid gap-1.5 text-xs font-medium text-slate-600'
-  return <details className="my-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-    <summary className="cursor-pointer text-sm font-semibold text-slate-900">Khung giờ tiếp nhận gói tổng quát</summary>
-    <p className="mt-3 text-sm leading-6 text-slate-600">Tạo giờ đến và số chỗ cho gói khám tại chi nhánh. Nhân viên điều phối khi bệnh nhân đến, không cấp bác sĩ, phòng hoặc số thứ tự khi đặt lịch.</p>
-    <label className={`${label} mt-4`}>Gói khám
-      <select className={input} disabled={busy} value={packageId} onChange={event => { setPackageId(event.target.value); setNotice('') }}>
-        <option value="">Chọn gói tổng quát</option>
-        {packages.map(pkg => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}
-      </select>
-    </label>
-    {packageId && <>
-      <form onSubmit={create} className="mt-4 grid gap-3 sm:grid-cols-3">
-        <label className={label}>Từ ngày<input className={input} name="from" type="date" required disabled={busy} /></label>
-        <label className={label}>Đến ngày<input className={input} name="to" type="date" required disabled={busy} /></label>
-        <label className={label}>Số người / khung<input className={input} name="capacity" type="number" min={1} max={200} defaultValue={5} required disabled={busy} /></label>
-        <label className={label}>Bắt đầu<input className={input} name="startTime" type="time" defaultValue="07:30" required disabled={busy} /></label>
-        <label className={label}>Kết thúc<input className={input} name="endTime" type="time" defaultValue="11:30" required disabled={busy} /></label>
-        <label className={label}>Phút / khung<input className={input} name="duration" type="number" min={10} max={120} defaultValue={30} required disabled={busy} /></label>
-        <p className="text-xs leading-5 text-slate-500 sm:col-span-3">Chỉ tạo trong các ngày và buổi tiếp nhận đã cấu hình của gói. Mỗi gói có sức chứa riêng.</p>
-        <button disabled={busy} type="submit" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Đang lưu…' : 'Tạo khung tiếp nhận'}</button>
-      </form>
-      <div className="mt-5 max-h-80 overflow-auto">
-        <table className="w-full min-w-[650px] text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr>{['Ngày', 'Giờ tiếp nhận', 'Đã đặt', 'Sức chứa', 'Trạng thái', 'Thao tác'].map(text => <th className="p-3 font-medium" key={text}>{text}</th>)}</tr></thead>
-          <tbody>{slots.map(slot => <tr key={slot.id} className="border-t border-slate-100">
-            <td className="p-3">{new Date(slot.date).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
-            <td className="p-3 whitespace-nowrap">{slot.startTime.slice(11, 16)}–{slot.endTime.slice(11, 16)}</td>
-            <td className="p-3 tabular-nums">{slot.occupiedCount}</td>
-            <td className="p-3"><input aria-label="Sức chứa khung tiếp nhận" className="w-20 rounded-lg border border-slate-300 p-2" type="number" min={Math.max(1, slot.occupiedCount)} max={200} value={capacities[slot.id] ?? String(slot.capacity)} disabled={busy} onChange={event => setCapacities(values => ({ ...values, [slot.id]: event.target.value }))} /></td>
-            <td className="p-3 whitespace-nowrap">{slot.isActive ? 'Đang mở' : 'Tạm dừng'}</td>
-            <td className="p-3 whitespace-nowrap"><button type="button" className="rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-50" disabled={busy || !capacities[slot.id]} onClick={() => void update(slot, { capacity: Number(capacities[slot.id]) })}>Lưu</button><button type="button" className="ml-2 rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-50" disabled={busy} onClick={() => void update(slot, { isActive: !slot.isActive })}>{slot.isActive ? 'Tạm dừng' : 'Mở lại'}</button></td>
-          </tr>)}</tbody>
-        </table>
-        {!slots.length && <p className="py-5 text-sm text-slate-500">Chưa có khung tiếp nhận. Tạo khung để bệnh nhân có thể đặt gói.</p>}
-      </div>
-    </>}
-    {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
-    {notice && <p role="status" className="mt-3 text-sm text-slate-700">{notice}</p>}
-  </details>
+
+  const input = 'h-9 w-full rounded border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-800 focus:border-emerald-600 focus:outline-none'
+  const label = 'grid gap-1 text-xs font-medium text-slate-600'
+  const showBranchCol = !targetBranchId && slots.some((s) => s.branchName)
+
+  const content = (
+    <>
+      <p className="text-xs leading-5 text-slate-500">
+        Tự động chia khung 30 phút theo đúng các Thứ &amp; Buổi đã chọn ở trên (Sáng 07:30–11:30, Chiều 13:30–17:00, Tối 17:00–20:30).
+      </p>
+
+      {!selectedPackageId && (
+        <label className={label}>
+          Gói khám
+          <select className={input} disabled={busy} value={packageId} onChange={event => { setPackageId(event.target.value); setNotice('') }}>
+            <option value="">Chọn gói tổng quát</option>
+            {packages.map(pkg => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}
+          </select>
+        </label>
+      )}
+
+      {packageId && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {branches && branches.length > 0 && !branchId && (
+              <label className={`${label} sm:col-span-3`}>
+                Cơ sở áp dụng
+                <select className={input} disabled={busy} value={targetBranchId} onChange={e => setTargetBranchId(e.target.value)}>
+                  <option value="">Tất cả cơ sở đang áp dụng gói</option>
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className={label}>Từ ngày<input className={input} type="date" value={from} onChange={e => setFrom(e.target.value)} disabled={busy} /></label>
+            <label className={label}>Đến ngày<input className={input} type="date" value={to} onChange={e => setTo(e.target.value)} disabled={busy} /></label>
+            <label className={label}>Số người / khung 30p<input className={input} type="number" min={1} max={200} value={capacity} onChange={e => setCapacity(Number(e.target.value) || 1)} disabled={busy} /></label>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <span className="text-[11px] text-slate-400">Các khung đã tồn tại sẽ được giữ nguyên.</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void create()}
+              className="inline-flex items-center gap-1.5 rounded border border-emerald-700 bg-emerald-700 hover:bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{busy ? 'Đang tạo…' : 'Tạo khung tiếp nhận'}</span>
+            </button>
+          </div>
+
+          <div className="max-h-56 overflow-auto rounded border border-slate-200">
+            <table className="w-full min-w-[580px] text-left text-xs">
+              <thead className="sticky top-0 border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  {showBranchCol && <th className="px-3 py-2">Cơ sở</th>}
+                  <th className="px-3 py-2">Ngày</th>
+                  <th className="px-3 py-2">Giờ tiếp nhận</th>
+                  <th className="px-3 py-2">Đã đặt</th>
+                  <th className="px-3 py-2">Sức chứa</th>
+                  <th className="px-3 py-2">Trạng thái</th>
+                  <th className="px-3 py-2 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {slots.map(slot => (
+                  <tr key={slot.id} className="hover:bg-slate-50/60">
+                    {showBranchCol && <td className="px-3 py-2 text-slate-700 font-medium">{slot.branchName}</td>}
+                    <td className="px-3 py-2 whitespace-nowrap">{new Date(slot.date).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{slot.startTime.slice(11, 16)}–{slot.endTime.slice(11, 16)}</td>
+                    <td className="px-3 py-2 tabular-nums">{slot.occupiedCount}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        aria-label="Sức chứa khung tiếp nhận"
+                        className="w-16 rounded border border-slate-200 px-2 py-1 text-xs"
+                        type="number"
+                        min={Math.max(1, slot.occupiedCount)}
+                        max={200}
+                        value={capacities[slot.id] ?? String(slot.capacity)}
+                        disabled={busy}
+                        onChange={event => setCapacities(values => ({ ...values, [slot.id]: event.target.value }))}
+                      />
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-medium ${slot.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                        {slot.isActive ? 'Đang mở' : 'Tạm dừng'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                        disabled={busy || !capacities[slot.id]}
+                        onClick={() => void update(slot, { capacity: Number(capacities[slot.id]) })}
+                      >
+                        Lưu
+                      </button>
+                      <button
+                        type="button"
+                        className="ml-1.5 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        disabled={busy}
+                        onClick={() => void update(slot, { isActive: !slot.isActive })}
+                      >
+                        {slot.isActive ? 'Tạm dừng' : 'Mở lại'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!slots.length && (
+              <p className="p-4 text-center text-xs text-slate-500">
+                Chưa có khung tiếp nhận. Tạo khung ở trên để bệnh nhân có thể đặt gói.
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      {error && <p role="alert" className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+      {notice && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{notice}</p>}
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <fieldset className="rounded border border-slate-200 bg-white p-4 space-y-3">
+        <legend className="px-1 text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+          <CalendarClock className="h-4 w-4 text-emerald-700" />
+          <span>Khung giờ tiếp nhận gói tổng quát</span>
+        </legend>
+        {content}
+      </fieldset>
+    )
+  }
+
+  return (
+    <details className="rounded border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 space-y-3">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-900">Khung giờ tiếp nhận gói tổng quát</summary>
+      {content}
+    </details>
+  )
 }

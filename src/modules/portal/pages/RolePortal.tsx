@@ -53,6 +53,7 @@ import {
   FlaskConical,
   FileSpreadsheet,
   ChevronDown,
+  ChevronRight,
   LogOut,
   Menu,
   Shield,
@@ -501,7 +502,7 @@ function AdminDashboard({ stats, loading }: any) {
                 key={t}
                 type="button"
                 onClick={() => setTimeFilter(t)}
-                className={`rounded px-3 py-1 font-bold transition-colors cursor-pointer ${timeFilter === t ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded px-3 py-1 font-semibold transition-colors cursor-pointer ${timeFilter === t ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-600 hover:text-slate-900 border border-transparent'
                   }`}
               >
                 {t === 'today' ? 'Hôm nay' : t === 'week' ? 'Tuần này' : 'Tháng này'}
@@ -568,6 +569,7 @@ function AdminDashboard({ stats, loading }: any) {
                       unit=" tr"
                     />
                     <RechartsTooltip
+                      cursor={{ fill: 'rgba(241, 245, 249, 0.7)' }}
                       content={({ active, payload, label }) => {
                         if (!active || !payload?.length) return null
                         const d = payload[0].payload
@@ -618,7 +620,7 @@ function AdminDashboard({ stats, loading }: any) {
               segments={[
                 {
                   label: 'Chuyển khoản & QR',
-                  value: metrics.transferAmount > 0 || metrics.cashAmount > 0 ? metrics.transferAmount : (metrics.transferShare > 0 ? metrics.transferShare : 100),
+                  value: metrics.transferAmount > 0 || metrics.cashAmount > 0 ? metrics.transferAmount : (metrics.transferShare > 0 ? metrics.transferShare : 0),
                   color: '#047857',
                   subLabel: `${Math.round(metrics.transferAmount || 0).toLocaleString('vi-VN')} đ`,
                 },
@@ -629,10 +631,10 @@ function AdminDashboard({ stats, loading }: any) {
                   subLabel: `${Math.round(metrics.cashAmount || 0).toLocaleString('vi-VN')} đ`,
                 },
               ]}
-              size={110}
-              thickness={18}
-              centerLabel="Thanh toán"
-              centerValue="100%"
+              size={128}
+              thickness={12}
+              centerLabel="Tổng thu"
+              centerValue={metrics.transferAmount > 0 || metrics.cashAmount > 0 ? metrics.revenue : '0 đ'}
               layout="horizontal"
             />
           </Card>
@@ -740,7 +742,7 @@ function GenericPage({ section, role }: any) {
     patients: 'Quản lý bệnh nhân',
     roles: 'Vai trò & Phân quyền',
     appointments: 'Danh sách lịch hẹn',
-    branches: 'Chi nhánh phòng khám',
+    branches: 'Chi nhánh',
     specialties: 'Quản lý chuyên khoa',
     services: 'Dịch vụ khám & xét nghiệm',
     slots: 'Lịch làm việc bác sĩ',
@@ -762,7 +764,7 @@ const ADMIN_NAV_SECTIONS = [
     category: 'Hệ thống & Cấu hình',
     items: [
       { id: 'dashboard', label: 'Tổng quan hệ thống', href: '/dashboard', icon: 'dashboard' },
-      { id: 'branches', label: 'Chi nhánh phòng khám', href: '/branches', icon: 'branches' },
+      { id: 'branches', label: 'Chi nhánh', href: '/branches', icon: 'branches' },
     ],
   },
   {
@@ -797,8 +799,9 @@ const CHAIN_NAV_SECTIONS = [
   { category: 'Điều hành toàn chuỗi', items: [
     { id: 'dashboard', label: 'Tổng quan toàn chuỗi', href: '/dashboard', icon: 'dashboard' },
     { id: 'analytics', label: 'Thống kê toàn chuỗi', href: '/analytics', icon: 'analytics' },
-    { id: 'branches', label: 'Chi nhánh phòng khám', href: '/branches', icon: 'branches' },
+    { id: 'branches', label: 'Chi nhánh', href: '/branches', icon: 'branches' },
     { id: 'staff', label: 'Nhân sự toàn chuỗi', href: '/staff', icon: 'staff' },
+    { id: 'rooms', label: 'Phòng khám', href: '/rooms', icon: 'rooms' },
     { id: 'slots', label: 'Theo dõi lịch bác sĩ', href: '/work-schedules', icon: 'schedule' },
   ] },
   { category: 'Danh mục & Dịch vụ', items: [
@@ -824,6 +827,8 @@ const MANAGER_NAV_SECTIONS = [
     items: [
       { id: 'appointments', label: 'Danh sách lịch hẹn', href: '/appointments', icon: 'appointments' },
       { id: 'slots', label: 'Lịch làm việc bác sĩ', href: '/work-schedules', icon: 'schedule' },
+      { id: 'rooms', label: 'Phòng khám', href: '/rooms', icon: 'rooms' },
+      { id: 'staff', label: 'Nhân sự chi nhánh', href: '/staff', icon: 'staff' },
       { id: 'patients', label: 'Hồ sơ bệnh nhân', href: '/patients', icon: 'patients' },
       { id: 'booking-packages', label: 'Gói khám tại chi nhánh', href: '/booking-packages', icon: 'packages' },
       { id: 'specialties', label: 'Chuyên khoa tại chi nhánh', href: '/specialties', icon: 'specialties' },
@@ -897,7 +902,7 @@ function GroupedPortal({ section, user, role, content, menu, setMenu, navigate, 
         </nav>
 
         <div className="border-t border-slate-100 p-3 bg-white space-y-2">
-          <button type="button" onClick={() => go('/profile')} aria-label="Xem thông tin cá nhân" aria-current={section === 'profile' ? 'page' : undefined} className="flex w-full items-center gap-3 rounded-lg bg-slate-50 p-2.5 border border-slate-200/80 text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--clinic-primary)]">
+          <button type="button" onClick={() => go('/profile')} aria-label="Xem thông tin cá nhân" title="Xem thông tin cá nhân" aria-current={section === 'profile' ? 'page' : undefined} className="flex w-full items-center gap-3 rounded bg-slate-50 hover:bg-slate-100/80 p-2.5 border border-slate-200/80 text-left transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--clinic-primary)]">
             <span className="grid h-8 w-8 place-items-center rounded bg-emerald-100 text-xs font-bold text-emerald-800 shrink-0">{initials(user)}</span>
             <div className="min-w-0 flex-1">
               <strong className="text-xs font-bold text-slate-800 truncate block">{user?.fullName || user?.displayName || 'Nhân viên'}</strong>
@@ -911,8 +916,8 @@ function GroupedPortal({ section, user, role, content, menu, setMenu, navigate, 
                   `${roleTitle} · VitaCare`
                 )}
               </p>
-              <span className="mt-1 block text-[10px] font-semibold text-[var(--clinic-primary)]">Xem thông tin cá nhân →</span>
             </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
           </button>
           <button
             type="button"

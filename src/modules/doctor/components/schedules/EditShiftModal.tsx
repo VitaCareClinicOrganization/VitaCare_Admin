@@ -59,10 +59,11 @@ export default function EditShiftModal({
 
           <AdminSelect
             label="Phòng khám"
+            required
             value={form.roomId}
             onChange={(e) => setForm((prev: any) => ({ ...prev, roomId: e.target.value }))}
           >
-            <option value="">-- Để trống hoặc chọn phòng --</option>
+            <option value="">-- Chọn phòng khám --</option>
             {availableRooms.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name || r.code}

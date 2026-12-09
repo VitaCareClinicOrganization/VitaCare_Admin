@@ -129,7 +129,7 @@ export function DonutChart({
 
   const chartData = React.useMemo(() => {
     if (total === 0) {
-      return [{ name: 'Chưa có dữ liệu', value: 1, color: '#e2e8f0', percent: '0%' }]
+      return [{ name: 'Chưa có dữ liệu', value: 1, subLabel: '0 đ', color: '#e2e8f0', percent: '0%' }]
     }
     return segments.map((s) => ({
       name: s.label,
@@ -201,12 +201,12 @@ export function DonutChart({
         </ResponsiveContainer>
 
         {/* Center Content */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none px-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block leading-tight">
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none px-3">
+          <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 block leading-tight">
             {centerLabel}
           </span>
           {centerValue && (
-            <span className="text-xs font-bold text-slate-900 block leading-tight mt-0.5">
+            <span className="text-xs font-bold text-slate-800 block leading-tight mt-0.5 tabular-nums">
               {centerValue}
             </span>
           )}
@@ -511,14 +511,19 @@ export function KpiMetricCard({
     return { text: badge.text, cls: bTheme.badge }
   }, [badge, theme])
 
+  const hasSparklineSignal = Boolean(sparklineData && sparklineData.some((v) => Number(v) > 0))
+
   const effectiveBadge =
     badgeInfo ||
     (computedTrend
       ? {
           text: computedTrend.text,
-          cls: computedTrend.isNeg
-            ? 'bg-rose-50 text-rose-700 border-rose-200'
-            : 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          cls:
+            computedTrend.text === '0%'
+              ? 'bg-slate-50 text-slate-500 border-slate-200'
+              : computedTrend.isNeg
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200',
         }
       : null)
 
@@ -528,27 +533,27 @@ export function KpiMetricCard({
     >
       {/* Hàng 1: Tiêu đề & Badge */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
+        <span className="text-xs font-medium text-slate-500 truncate">{label}</span>
         {effectiveBadge && (
-          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold border ${effectiveBadge.cls}`}>
+          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold border ${effectiveBadge.cls}`}>
             {effectiveBadge.text}
           </span>
         )}
       </div>
 
       {/* Hàng 2: Giá trị chỉ số & Mini Sparkline / Icon */}
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <div className={`text-2xl font-extrabold tracking-tight ${theme.text} tabular-nums leading-none truncate`}>
+      <div className="mt-2.5 flex items-end justify-between gap-2">
+        <div className={`text-2xl font-bold tracking-tight ${theme.text} tabular-nums leading-none truncate`}>
           {value}
         </div>
         <div className="shrink-0 flex items-center">
-          {sparklineData && sparklineData.length > 0 ? (
+          {hasSparklineSignal && sparklineData ? (
             <Sparkline
               data={sparklineData}
               color={sparklineColor || (computedTrend?.isNeg ? '#e11d48' : theme.line)}
               fillColor={sparklineFillColor || (computedTrend?.isNeg ? '#ffe4e6' : theme.fill)}
-              height={26}
-              width={64}
+              height={24}
+              width={60}
             />
           ) : icon ? (
             <span className={`grid h-8 w-8 place-items-center rounded ${theme.icon}`}>
@@ -560,7 +565,7 @@ export function KpiMetricCard({
 
       {/* Hàng 3: Chú thích chi tiết */}
       {detail && (
-        <p className={`mt-2 text-[11px] font-medium ${theme.sub} truncate`}>
+        <p className="mt-2 text-[11px] font-normal text-slate-500 truncate">
           {detail}
         </p>
       )}
