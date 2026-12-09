@@ -268,6 +268,7 @@ export default function ClinicStaffPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (saving) return
     const nextErrors: Record<string, string> = {}
     if (!form.fullName.trim()) nextErrors.fullName = 'Vui lòng nhập họ và tên.'
     if (!form.email.trim()) nextErrors.email = 'Vui lòng nhập email.'
@@ -310,6 +311,8 @@ export default function ClinicStaffPage() {
         const uploaded = await uploadMediaFile(pendingAvatarFile)
         if (!uploaded?.url) throw new Error('Không nhận được URL ảnh đại diện từ máy chủ.')
         avatarUrl = uploaded.url
+        setForm((prev: any) => ({ ...prev, avatarUrl: uploaded.url }))
+        setPendingAvatarFile(null)
       }
       const primaryId = form.branchId
       const payload: any = {

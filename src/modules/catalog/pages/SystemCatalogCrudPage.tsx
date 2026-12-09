@@ -360,6 +360,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (saving) return
     if (modal === 'create' ? !canCreate : !canEdit) return
     const payload: any = resource === 'service-packages' ? {
       name: form.name, code: form.code, price: form.price, specialtyId: form.specialtyId,
@@ -430,6 +431,12 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
           const uploaded = await uploadMediaFile(file)
           if (!uploaded?.url) throw new Error('Không nhận được URL hình ảnh từ máy chủ.')
           payload[fieldKey] = uploaded.url
+          setForm((prev: any) => ({ ...prev, [fieldKey]: uploaded.url }))
+          setPendingMediaFiles(prev => {
+            const next = { ...prev }
+            delete next[fieldKey]
+            return next
+          })
         }
       }
       if (modal === 'create') {
