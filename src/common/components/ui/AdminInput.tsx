@@ -29,8 +29,8 @@ export function AdminInput({
       <input
         id={inputId}
         required={required}
-        className={`w-full px-3 py-1.5 text-xs rounded border bg-white transition-colors focus:outline-none focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-400 ${
-          error ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200'
+        className={`w-full px-3 py-1.5 text-xs rounded border bg-white transition-colors focus:outline-none focus-visible:outline-none disabled:bg-slate-50 disabled:text-slate-400 ${
+          error ? 'border-rose-300' : 'border-slate-200'
         } ${className}`}
         {...props}
       />

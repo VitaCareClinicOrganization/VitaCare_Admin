@@ -17,6 +17,11 @@ export async function assignBranchManager(branchId: number, managerId: string, e
   return unwrap(response.data)
 }
 
+export async function removeBranchManager(branchId: number, expectedManagerIds: string[]) {
+  const response = await apiClient.delete(`/admin/catalog/branches/${branchId}/manager`, { data: { expectedManagerIds } })
+  return unwrap(response.data)
+}
+
 export async function findBranchAddress(address: string, signal: AbortSignal): Promise<BranchAddressLocation[]> {
   const response = await apiClient.post('/admin/catalog/branches/geocode', { address }, { signal, timeout: 15000 })
   return unwrap(response.data)?.results || []

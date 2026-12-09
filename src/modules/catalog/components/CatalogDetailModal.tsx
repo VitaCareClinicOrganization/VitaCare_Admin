@@ -137,6 +137,24 @@ export default function CatalogDetailModal({
                   )
                 })()}
 
+                {Array.isArray(detailItem.symptoms) && detailItem.symptoms.length > 0 && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <span className="font-semibold text-slate-700 block mb-1.5">
+                      Triệu chứng liên quan ({detailItem.symptoms.length})
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {detailItem.symptoms.map((sym: string) => (
+                        <span
+                          key={sym}
+                          className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
+                        >
+                          {sym}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {detailItem.description && (
                   <div className="border-t border-slate-100 pt-3">
                     <span className="font-semibold text-slate-700 block mb-1">Mô tả & Hướng dẫn chuẩn bị</span>
@@ -179,7 +197,87 @@ export default function CatalogDetailModal({
                   <span className="font-medium text-slate-800">{display(key, at(detailItem, key))}</span>
                 </div>
               ))}
-              {detailItem.description && (
+              {resource === 'branch-specialties' && (
+                <div className="sm:col-span-2 border-t border-slate-100 pt-3 space-y-3">
+                  <div>
+                    <span className="text-slate-400 block text-[11px] mb-1.5">Phòng khám đang hoạt động ({detailItem.activeRooms?.length || 0})</span>
+                    {detailItem.activeRooms?.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailItem.activeRooms.map((r: any) => (
+                          <span key={r.id} className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                            {r.name}{r.code ? ` (${r.code})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-500">Chưa gán phòng khám nào tại cơ sở này</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px] mb-1.5">Gói dịch vụ đang triển khai ({detailItem.activePackages?.length || 0})</span>
+                    {detailItem.activePackages?.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailItem.activePackages.map((p: any) => (
+                          <span key={p.id} className="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                            {p.name}{p.code ? ` (${p.code})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-500">Chưa có gói dịch vụ nào tại cơ sở này</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px] mb-1.5">Bác sĩ đang công tác ({detailItem.activeDoctors?.length || 0})</span>
+                    {detailItem.activeDoctors?.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailItem.activeDoctors.map((d: any) => (
+                          <span key={d.id} className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                            {d.fullName}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-500">Chưa có bác sĩ nào thuộc chuyên khoa tại cơ sở này</span>
+                    )}
+                  </div>
+                </div>
+              )}
+              {resource === 'specialties' && Array.isArray(detailItem.symptoms) && detailItem.symptoms.length > 0 && (
+                <div className="sm:col-span-2 border-t border-slate-100 pt-3">
+                  <span className="text-slate-400 block text-[11px] mb-1.5">Triệu chứng liên quan ({detailItem.symptoms.length})</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailItem.symptoms.map((sym: string) => (
+                      <span
+                        key={sym}
+                        className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
+                      >
+                        {sym}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {resource === 'specialties' && (
+                <div className="sm:col-span-2 border-t border-slate-100 pt-3">
+                  <span className="text-slate-400 block text-[11px] mb-1.5">Cơ sở áp dụng</span>
+                  {detailItem.branches?.length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {detailItem.branches.map((b: any) => (
+                        <span
+                          key={b.branchId ?? b.branch?.id}
+                          className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
+                        >
+                          {b.branch?.name || `Cơ sở #${b.branchId}`}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-slate-500">Chưa áp dụng tại cơ sở nào</span>
+                  )}
+                </div>
+              )}
+              {detailItem.description && !cfg.columns.some(([k]) => k === 'description') && (
                 <div className="sm:col-span-2 border-t border-slate-100 pt-3">
                   <span className="text-slate-400 block text-[11px] mb-0.5">Mô tả</span>
                   <p className="text-slate-600 whitespace-pre-line">{detailItem.description}</p>

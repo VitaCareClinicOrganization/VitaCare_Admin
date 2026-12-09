@@ -4,6 +4,8 @@ export interface FilterTabItem {
   id: string
   label: string
   count?: number
+  activeClassName?: string
+  activeCountClassName?: string
 }
 
 export interface FilterTabsProps {
@@ -11,7 +13,7 @@ export interface FilterTabsProps {
   active: string
   onChange: (id: string) => void
   size?: 'xs' | 'sm' | 'md'
-  tone?: 'emerald' | 'dark' | 'slate'
+  tone?: 'emerald' | 'soft' | 'dark' | 'slate'
   className?: string
 }
 
@@ -36,9 +38,13 @@ export function FilterTabs({
             onClick={() => onChange(tab.id)}
             className={`flex items-center gap-1.5 font-semibold rounded border transition-all cursor-pointer shrink-0 whitespace-nowrap ${pad} ${
               isSelected
-                ? tone === 'emerald'
-                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                  : 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                ? tab.activeClassName
+                  ? tab.activeClassName
+                  : tone === 'emerald'
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                    : tone === 'soft'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-900 text-white border-slate-900 shadow-xs'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
@@ -47,9 +53,13 @@ export function FilterTabs({
               <span
                 className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
                   isSelected
-                    ? tone === 'emerald'
-                      ? 'bg-emerald-800 text-white'
-                      : 'bg-slate-800 text-slate-200'
+                    ? tab.activeCountClassName
+                      ? tab.activeCountClassName
+                      : tone === 'emerald'
+                        ? 'bg-emerald-800 text-white'
+                        : tone === 'soft'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-slate-800 text-slate-200'
                     : 'bg-slate-100 text-slate-500'
                 }`}
               >

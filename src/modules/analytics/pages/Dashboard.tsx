@@ -337,7 +337,7 @@ export default function Dashboard() {
       <main className="p-3.5 sm:p-5 md:p-7 max-w-[1500px] w-full mx-auto">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">{ROLE_LABEL[role] || 'Tiếp đón'}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">{ROLE_LABEL[role]}</p>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">Tổng quan thống kê</h1>
             <p className="mt-0.5 text-xs text-slate-500">
               {user?.fullName || user?.displayName || user?.email} · {formatDateYmd(stats?.today)}

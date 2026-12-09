@@ -68,11 +68,14 @@ export default function AdminAppointmentsPage() {
   const [rows, setRows] = useState<AppointmentRow[]>([])
   const [branches, setBranches] = useState<any[]>([])
   const [doctors, setDoctors] = useState<any[]>([])
+  const [packages, setPackages] = useState<any[]>([])
   const [fromDate, setFromDate] = useState(today)
   const [toDate, setToDate] = useState(today)
   const [status, setStatus] = useState('all')
   const [branchId, setBranchId] = useState('')
   const [doctorId, setDoctorId] = useState('')
+  const [bookingMethodCode, setBookingMethodCode] = useState('')
+  const [packageId, setPackageId] = useState('')
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -115,9 +118,11 @@ export default function AdminAppointmentsPage() {
       listCatalog('branches').catch(() => []),
       listDoctors().catch(() => []),
       listSpecialties().catch(() => []),
-    ]).then(([bRows, dRows, specialties]) => {
+      listCatalog('service-packages').catch(() => []),
+    ]).then(([bRows, dRows, specialties, pkgRows]) => {
       setCreateSpecialties(specialties || [])
       setBranches(bRows || [])
+      setPackages(pkgRows || [])
       const byId = new Map<string, any>()
       ;(dRows || []).forEach((d: any) => {
         if (d?.id) byId.set(String(d.id), d)
@@ -209,9 +214,11 @@ export default function AdminAppointmentsPage() {
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
-    return rows.filter((row) => {
+    return rows.filter((row: any) => {
       if (branchId && row.branch?.id !== branchId) return false
       if (doctorId && String(row.doctor?.id || '') !== doctorId) return false
+      if (bookingMethodCode && String(row.bookingMethod?.code || '') !== bookingMethodCode) return false
+      if (packageId && String(row.servicePackage?.id || '') !== packageId) return false
       if (!term) return true
       const h = [
         row.ticket,
@@ -222,12 +229,14 @@ export default function AdminAppointmentsPage() {
         doctorDisplayName(row.doctor),
         row.branch?.name,
         row.clinicRoomName,
+        row.servicePackage?.name,
+        row.servicePackage?.code,
       ]
         .join(' ')
         .toLowerCase()
       return h.includes(term)
     })
-  }, [rows, branchId, doctorId, q])
+  }, [rows, branchId, doctorId, bookingMethodCode, packageId, q])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -460,6 +469,38 @@ export default function AdminAppointmentsPage() {
               ))}
             </select>
 
+            {/* Hình thức đặt khám */}
+            <select
+              value={bookingMethodCode}
+              onChange={(e) => {
+                setBookingMethodCode(e.target.value)
+                setPackageId('')
+              }}
+              className="text-xs rounded border border-slate-200 px-3 py-1.5 bg-white text-slate-700 font-medium cursor-pointer shadow-2xs max-w-[180px] truncate"
+            >
+              <option value="">Tất cả hình thức</option>
+              <option value="HEALTH_PACKAGE">Gói khám sức khỏe</option>
+              <option value="SPECIALTY_EXAM">Khám chuyên khoa</option>
+              <option value="AFTER_HOURS">Khám ngoài giờ</option>
+              <option value="ONLINE_CONSULTATION">Tư vấn trực tuyến</option>
+            </select>
+
+            {/* Gói khám */}
+            <select
+              value={packageId}
+              onChange={(e) => setPackageId(e.target.value)}
+              className="text-xs rounded border border-slate-200 px-3 py-1.5 bg-white text-slate-700 font-medium cursor-pointer shadow-2xs max-w-[200px] truncate"
+            >
+              <option value="">Tất cả gói khám</option>
+              {packages
+                .filter((p) => !bookingMethodCode || p.bookingMethod?.code === bookingMethodCode)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+
             {/* Ô tìm kiếm */}
             <div className="relative flex-1 min-w-[220px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
@@ -513,8 +554,11 @@ export default function AdminAppointmentsPage() {
                       <p className="text-slate-400 mt-0.5">{formatDateVi(row.appointmentDate)}</p>
                     </td>
                     <td className="px-5 py-3.5 text-xs">
-                      <p className="font-semibold text-slate-800">{doctorDisplayName(row.doctor)}</p>
+                      <p className="font-semibold text-slate-800">
+                        {(row as any).servicePackage?.name || doctorDisplayName(row.doctor)}
+                      </p>
                       <p className="text-slate-500 mt-0.5">
+                        {(row as any).servicePackage?.name && row.doctor ? `${doctorDisplayName(row.doctor)} · ` : ''}
                         {row.clinicRoomName || row.clinicRoom?.name || row.branch?.name || '—'}
                       </p>
                     </td>

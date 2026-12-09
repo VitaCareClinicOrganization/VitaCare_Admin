@@ -37,8 +37,8 @@ export default function PackageSchedulesField({ value, onChange, disabled, weeke
       {DAYS_OF_WEEK.map((day) => {
         const selected = selectedDays.includes(day.id)
         return <button key={day.id} type="button" aria-pressed={selected} disabled={weekendOnly && day.id !== 6 && day.id !== 0 && !selected} onClick={() => chooseDays(selected ? selectedDays.filter((id) => id !== day.id) : [...selectedDays, day.id])}
-          className={`rounded border px-2 py-2 text-xs ${selected ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-500'}`}>
-          <span className="block font-semibold">{day.label}</span><span className="mt-1 block">{selected ? 'Nhận' : 'Không nhận'}</span>
+          className={`rounded border px-2 py-2.5 text-xs cursor-pointer transition-colors ${selected ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+          <span className="block font-semibold">{day.label}</span>
         </button>
       })}
     </div>

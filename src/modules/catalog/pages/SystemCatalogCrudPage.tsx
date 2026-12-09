@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Zap } from 'lucide-react'
-import { apiErrorMessage } from '@/lib/api-client'
+import { apiErrorMessage, apiRequest } from '@/lib/api-client'
 import { usePermission } from '@/common/hooks/usePermission'
 import { AppPermission } from '@/common/constants/permissions.constant'
 import { useAuth } from '@/common/hooks/useAuth'
@@ -26,6 +26,7 @@ import {
   updateCatalog,
 } from '../services/catalogService'
 import { vndAmountInWords as readVietnameseCurrency } from '@/modules/admin/utils/numberVi'
+import { uploadMediaFile } from '@/modules/admin/services/media'
 
 import CatalogTable from '../components/CatalogTable'
 import CatalogDetailModal from '../components/CatalogDetailModal'
@@ -33,6 +34,7 @@ import CatalogFormModal from '../components/CatalogFormModal'
 import BranchManagerModal from '../components/BranchManagerModal'
 import BatchBranchModal from '../components/BatchBranchModal'
 import BatchRoomModal from '../components/BatchRoomModal'
+import RoomSpecialtiesModal from '../components/RoomSpecialtiesModal'
 
 export default function SystemCatalogCrudPage({ resource }: { resource: keyof typeof CONFIG }) {
   const cfg = CONFIG[resource]
@@ -51,6 +53,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
   const [filterSessionType, setFilterSessionType] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [pendingMediaFiles, setPendingMediaFiles] = useState<Record<string, File | null>>({})
   const [modal, setModal] = useState<'create' | 'edit' | null>(null)
   const [managerBranch, setManagerBranch] = useState<{ id: number; name: string } | null>(null)
   const [selected, setSelected] = useState<any>(null)
@@ -78,6 +81,8 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
   const [batchSpecialtyIds, setBatchSpecialtyIds] = useState<number[]>([])
   const [batchSpecialtyId, setBatchSpecialtyId] = useState<number>(0)
   const [batchRoomIds, setBatchRoomIds] = useState<string[]>([])
+  const [batchRoomLinks, setBatchRoomLinks] = useState<any[]>([])
+  const [roomForSpecialties, setRoomForSpecialties] = useState<any | null>(null)
   const [batchSubmitting, setBatchSubmitting] = useState(false)
   const [batchError, setBatchError] = useState('')
 
@@ -92,12 +97,14 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
     setBatchModal('branch-specialties')
   }
 
-  const openBatchRoomModal = () => {
+  const openBatchRoomModal = async () => {
     const defaultSpecialtyId = Number(options.specialties?.[0]?.id || 0)
     setBatchSpecialtyId(defaultSpecialtyId)
-    const activeRooms = rows
-      .filter((r) => Number(r.specialtyId || r.specialty?.id) === defaultSpecialtyId && r.isActive !== false)
-      .map((r) => String(r.roomId || r.room?.id))
+    const linkRows = resource === 'room-specialties' ? rows : await listCatalog('room-specialties').catch(() => [])
+    setBatchRoomLinks(linkRows)
+    const activeRooms = linkRows
+      .filter((r: any) => Number(r.specialtyId || r.specialty?.id) === defaultSpecialtyId && r.isActive !== false)
+      .map((r: any) => String(r.roomId || r.room?.id))
     setBatchRoomIds(activeRooms)
     setBatchError('')
     setBatchModal('room-specialties')
@@ -231,6 +238,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
       ...new Set([
         ...cfg.fields.map((field) => field[3]).filter(Boolean),
         ...(resource === 'service-packages' ? ['booking-methods'] : []),
+        ...(resource === 'rooms' ? ['specialties'] : []),
       ]),
     ] as string[]
     Promise.all(resources.map(async (name) => [name, await listCatalog(name)] as const))
@@ -245,7 +253,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
       list = list.filter((row) => `${row.code || ''} ${row.name || ''}`.toLowerCase().includes(term))
     }
     if (resource === 'rooms' && filterBranchId) {
-      list = list.filter((row) => (row.branchId || row.branch?.id) === filterBranchId)
+      list = list.filter((row) => String(row.branchId ?? row.branch?.id) === filterBranchId)
     }
     if (resource === 'service-packages') {
       if (filterBranchId) {
@@ -309,6 +317,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
     setSymptomInput('')
     setAiSuggestedSymptoms([])
     setError('')
+    setPendingMediaFiles({})
     setModal('create')
   }
 
@@ -345,6 +354,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
     setSymptomInput('')
     setAiSuggestedSymptoms([])
     setError('')
+    setPendingMediaFiles({})
     setModal('edit')
   }
 
@@ -415,8 +425,46 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
     setSaving(true)
     setError('')
     try {
-      if (modal === 'create') await createCatalog(resource, payload)
-      else await updateCatalog(resource, selected.id, payload)
+      for (const [fieldKey, file] of Object.entries(pendingMediaFiles)) {
+        if (file) {
+          const uploaded = await uploadMediaFile(file)
+          if (!uploaded?.url) throw new Error('Không nhận được URL hình ảnh từ máy chủ.')
+          payload[fieldKey] = uploaded.url
+        }
+      }
+      if (modal === 'create') {
+        const created = await createCatalog(resource, payload)
+        if (resource === 'service-packages' && created?.id) {
+          const selectedMethod = (options['booking-methods'] || []).find(
+            (m: any) => String(m.bookingMethodId) === String(form.bookingMethodId),
+          )
+          const autoSlots = form.autoReceptionSlots
+          if (selectedMethod?.code === 'HEALTH_PACKAGE' && autoSlots?.enabled !== false) {
+            const todayStr = new Date().toISOString().slice(0, 10)
+            const defaultToDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+            try {
+              await apiRequest({
+                method: 'POST',
+                url: '/package-reception-slots',
+                data: {
+                  servicePackageId: Number(created.id),
+                  from: autoSlots?.from || todayStr,
+                  to: autoSlots?.to || defaultToDate,
+                  slotDurationMin: 30,
+                  capacity: Number(autoSlots?.capacity || 5),
+                },
+              })
+            } catch (slotErr: any) {
+              setModal(null)
+              await load()
+              setError(`Đã tạo gói khám, nhưng chưa tạo được khung giờ tiếp nhận: ${apiErrorMessage(slotErr, 'Vui lòng mở Sửa gói để tạo lại khung giờ.')}`)
+              return
+            }
+          }
+        }
+      } else {
+        await updateCatalog(resource, selected.id, payload)
+      }
       setModal(null)
       await load()
     } catch (e: any) {
@@ -503,7 +551,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
           {canEdit && resource === 'room-specialties' && (
             <button
               type="button"
-              onClick={openBatchRoomModal}
+              onClick={() => void openBatchRoomModal()}
               className="inline-flex items-center gap-1.5 rounded border border-emerald-600 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
             >
               <Zap className="w-4 h-4 text-emerald-700" />
@@ -568,6 +616,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
         onEdit={(row) => openEdit(row)}
         onRemove={(row) => void remove(row)}
         onAssignManager={resource === 'branches' && role === 'chain_manager' && canEdit ? row => setManagerBranch(row) : undefined}
+        onAssignSpecialties={resource === 'rooms' ? row => setRoomForSpecialties(row) : undefined}
         canEdit={canEdit}
         canSyncVectors={canEdit && role === 'chain_manager'}
         canRemove={canRemove}
@@ -583,8 +632,10 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
       <CatalogFormModal
         error={error}
         modal={modal}
-        onClose={() => setModal(null)}
+        editingId={modal === 'edit' ? selected?.id : null}
+        onClose={() => { setPendingMediaFiles({}); setModal(null) }}
         onSubmit={submit}
+        onFileSelect={(field, file) => setPendingMediaFiles((prev) => ({ ...prev, [field]: file }))}
         saving={saving}
         cfg={cfg}
         resource={resource}
@@ -636,7 +687,7 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
         open={batchModal === 'room-specialties'}
         onClose={() => setBatchModal(null)}
         options={options}
-        rows={rows}
+        rows={resource === 'room-specialties' ? rows : batchRoomLinks}
         batchSpecialtyId={batchSpecialtyId}
         setBatchSpecialtyId={setBatchSpecialtyId}
         batchRoomIds={batchRoomIds}
@@ -644,6 +695,17 @@ export default function SystemCatalogCrudPage({ resource }: { resource: keyof ty
         batchSubmitting={batchSubmitting}
         batchError={batchError}
         onSave={handleSaveBatchRoom}
+      />
+
+      <RoomSpecialtiesModal
+        room={roomForSpecialties}
+        specialties={options.specialties || []}
+        onClose={() => setRoomForSpecialties(null)}
+        onSaved={async () => {
+          setSyncMsg('Đã cập nhật chuyên khoa cho phòng khám.')
+          setTimeout(() => setSyncMsg(''), 4000)
+          await load()
+        }}
       />
     </>
   )

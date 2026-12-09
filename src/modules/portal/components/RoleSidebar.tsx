@@ -160,7 +160,7 @@ export default function RoleSidebar({
                 VitaCare Clinic
               </b>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">
-                {doctor ? 'Bác sĩ' : 'Lễ tân & Tiếp nhận'}
+                {doctor ? 'Bác sĩ' : 'Nhân viên tiếp nhận'}
               </p>
             </div>
           </div>
@@ -226,7 +226,7 @@ export default function RoleSidebar({
                 {name}
               </b>
               <p className="mt-0.5 text-[11px] leading-4 text-slate-500">
-                {doctor ? 'Bác sĩ' : 'Lễ tân & Tiếp nhận'}
+                {doctor ? 'Bác sĩ' : 'Nhân viên tiếp nhận'}
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />

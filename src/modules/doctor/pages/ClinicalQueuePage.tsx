@@ -135,7 +135,7 @@ export default function ClinicalQueuePage() {
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
       />
-      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle={role === 'doctor' ? 'Bác sĩ' : 'Lễ tân'} />
+      <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle={role === 'doctor' ? 'Bác sĩ' : 'Nhân viên tiếp nhận'} />
       <main className="min-h-screen bg-[#f3faef] p-3.5 sm:p-5 md:p-6 text-slate-900">
         <div className="mx-auto max-w-6xl">
           <header className="mb-6">

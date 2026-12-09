@@ -10,7 +10,7 @@ import { findBranchAddress, type BranchAddressLocation } from '../services/catal
 import { apiErrorMessage } from '@/lib/api-client'
 
 const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-const inputClass = 'h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 transition focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15 disabled:bg-slate-50 disabled:text-slate-500'
+const inputClass = 'h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none disabled:bg-slate-50 disabled:text-slate-500'
 const labelClass = 'mb-1 block text-sm font-semibold text-slate-700'
 
 function readDays(hours: string): number[] {
@@ -21,10 +21,11 @@ function readDays(hours: string): number[] {
   return selected.length ? selected : [0, 1, 2, 3, 4, 5]
 }
 
-export default function BranchFormModal({ modal, form, setForm, saving, onClose, onSubmit, error }: {
+export default function BranchFormModal({ modal, form, setForm, saving, onClose, onSubmit, error, onFileSelect }: {
   modal: 'create' | 'edit'; form: any; setForm: Dispatch<SetStateAction<any>>
   saving: boolean; onClose: () => void; onSubmit: (event: FormEvent) => void
   error?: string
+  onFileSelect?: (field: string, file: File | null) => void
 }) {
   const [workingDays, setWorkingDays] = useState(() => readDays(form.operatingHours || ''))
   const [googleMapAddress, setGoogleMapAddress] = useState('')
@@ -119,7 +120,7 @@ export default function BranchFormModal({ modal, form, setForm, saving, onClose,
         <section aria-labelledby="branch-general-title" className="space-y-3">
           <h3 id="branch-general-title" className="text-sm font-semibold text-slate-900">Thông tin chung</h3>
           <div className="flex items-center gap-3">
-            <ImageUploader label="" value={form.imageUrl || ''} onChange={url => update('imageUrl', url)} aspectRatio="logo" disabled={saving} />
+            <ImageUploader label="" value={form.imageUrl || ''} onChange={url => update('imageUrl', url)} onFileSelect={file => onFileSelect?.('imageUrl', file)} deferUpload aspectRatio="logo" disabled={saving} />
             <div className="min-w-0 flex-1">{field('name', 'Tên chi nhánh', 'text', 'Ví dụ: Chi nhánh Bình Thạnh', true, { maxLength: 150, autoComplete: 'organization' })}</div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -164,7 +165,7 @@ export default function BranchFormModal({ modal, form, setForm, saving, onClose,
             {(['openTime', 'closeTime'] as const).map((key, index) => <div key={key}><label htmlFor={`branch-${key}`} className={labelClass}>{index === 0 ? 'Giờ mở cửa' : 'Giờ đóng cửa'} <span className="text-rose-600">*</span></label><input id={`branch-${key}`} name={key} type="time" required value={form[key] || (index === 0 ? '07:30' : '17:00')} onChange={event => { (dialog.current?.elements.namedItem('closeTime') as HTMLInputElement)?.setCustomValidity(''); changeHours({ [key]: event.target.value }) }} className={inputClass} /></div>)}
           </div>
           <div><p id="branch-days-label" className={labelClass}>Ngày làm việc</p><div role="group" aria-labelledby="branch-days-label" className="grid grid-cols-7 gap-1.5 sm:gap-2">{days.map((day, index) => <button key={day} type="button" aria-label={index === 6 ? 'Chủ nhật' : `Thứ ${index + 2}`} aria-pressed={workingDays.includes(index)} onClick={() => { const next = workingDays.includes(index) ? workingDays.filter(value => value !== index) : [...workingDays, index]; if (!next.length) return; setWorkingDays(next); changeHours({}, next) }} className={`min-h-10 rounded border text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${workingDays.includes(index) ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>{day}</button>)}</div></div>
-          <div><label htmlFor="branch-description" className={labelClass}>Mô tả chi nhánh</label><textarea id="branch-description" rows={3} placeholder="Giới thiệu cơ sở vật chất, chuyên khoa và thế mạnh của chi nhánh…" value={form.description || ''} onChange={event => update('description', event.target.value)} className="w-full resize-y rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15" /></div>
+          <div><label htmlFor="branch-description" className={labelClass}>Mô tả chi nhánh</label><textarea id="branch-description" rows={3} placeholder="Giới thiệu cơ sở vật chất, chuyên khoa và thế mạnh của chi nhánh…" value={form.description || ''} onChange={event => update('description', event.target.value)} className="w-full resize-y rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none" /></div>
         </section>
       </fieldset>
       </div>

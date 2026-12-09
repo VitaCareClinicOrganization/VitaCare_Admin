@@ -5,7 +5,7 @@ export type Config = { title: string; singular: string; fields: Field[]; columns
 
 export const CONFIG: Record<string, Config> = {
   branches: {
-    title: 'Chi nhánh phòng khám',
+    title: 'Chi nhánh',
     singular: 'chi nhánh',
     fields: [
       ['name', 'Tên chi nhánh', 'text'],
