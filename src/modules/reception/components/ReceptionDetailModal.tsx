@@ -122,6 +122,8 @@ export default function ReceptionDetailModal({
 
   if (!isOpen || !activeDetail) return null
   const isTelehealth = activeDetail.isTelehealth || activeDetail.bookingMethod?.code === 'ONLINE_CONSULTATION'
+  const todayInVietnam = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const isCheckInDay = String(activeDetail.appointmentDate || '').slice(0, 10) === todayInVietnam
 
   const { patient, doctor } = activeDetail
   const statusMeta = receptionStatusMeta(activeDetail)
@@ -543,11 +545,17 @@ export default function ReceptionDetailModal({
                     <button
                       type="button"
                       className="flex-1 py-2 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
-                      disabled={saving}
+                      disabled={saving || !isCheckInDay}
+                      title={isCheckInDay ? undefined : 'Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.'}
                       onClick={handleManualCheckIn}
                     >
                       {saving ? 'Đang xử lý…' : 'Xác nhận tiếp đón'}
                     </button>
+                  )}
+                  {!isCheckInDay && (
+                    <p className="w-full text-xs text-amber-700" role="status">
+                      Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.
+                    </p>
                   )}
                   <button
                     type="button"

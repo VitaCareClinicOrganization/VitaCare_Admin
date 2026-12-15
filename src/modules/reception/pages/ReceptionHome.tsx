@@ -48,6 +48,10 @@ export default function ReceptionHome() {
   const { token, user } = getStaffSession()
   const navInit = useMemo(() => readReceptionNavState(location), [])
 
+  useEffect(() => {
+    sessionStorage.removeItem('medilink:navigation:/reception')
+  }, [])
+
   const [fromDate, setFromDate] = useState(navInit.fromDate)
   const [toDate, setToDate] = useState(navInit.toDate)
   const [statusFilter, setStatusFilter] = useState(navInit.statusFilter)
@@ -136,29 +140,22 @@ export default function ReceptionHome() {
     setListLoading(true)
     setListErr('')
     try {
-      const rows = await listReceptionAppointments({ token, from: fromDate, to: toDate, status: statusFilter })
+      const rows = await listReceptionAppointments({ token, from: fromDate, to: toDate, status: 'all' })
       setList(rows || [])
     } catch (e: any) {
       setListErr(e?.message || 'Không tải được danh sách.')
     } finally {
       setListLoading(false)
     }
-  }, [token, fromDate, toDate, statusFilter])
+  }, [token, fromDate, toDate])
 
   useEffect(() => {
     void loadList()
   }, [loadList])
 
   useAppointmentsSocket({
-    onAppointmentBooked: useCallback((event) => {
+    onAppointmentBooked: useCallback(() => {
       void loadList()
-      const patient = event.patientName ? ` (${event.patientName})` : ''
-      const code = event.bookingCode ? `#${event.bookingCode}` : ''
-      const service = event.servicePackageName || event.packageName || event.specialtyName || (event.doctorName ? `BS. ${event.doctorName}` : '')
-      const serviceInfo = service ? ` · ${service}` : ''
-      const dateInfo = event.appointmentDate ? ` [Ngày: ${event.appointmentDate}]` : ''
-      setFlashOk(`🔔 Có lịch hẹn mới ${code}${patient}${serviceInfo}${dateInfo} vừa được xác nhận!`)
-      setTimeout(() => setFlashOk(''), 8000)
     }, [loadList]),
     onStatusChanged: useCallback(() => {
       void loadList()
@@ -616,7 +613,12 @@ export default function ReceptionHome() {
   }, [activeDetail, visitQueueDraft])
 
   const filteredList = useMemo(() => {
+    const statusGroups: Record<string, string> = {
+      pending: 'awaiting_reception', confirmed: 'checked_in', examined: 'completed', cancelled: 'cancelled',
+    }
     return list.filter((row) => {
+      const statusGroup = statusGroups[statusFilter]
+      if (statusGroup && !matchesDashFilter(row, statusGroup)) return false
       if (!matchesDashFilter(row, dashFilter)) return false
       if (listSearch.trim()) {
         const q = listSearch.trim().toLowerCase()
@@ -629,7 +631,11 @@ export default function ReceptionHome() {
       }
       return true
     })
-  }, [list, dashFilter, listSearch])
+  }, [list, statusFilter, dashFilter, listSearch])
+
+  useEffect(() => {
+    setPage(0)
+  }, [fromDate, toDate, statusFilter, dashFilter, listSearch])
 
   const totalPages = Math.ceil(filteredList.length / PAGE_SIZE) || 1
   const paginatedList = useMemo(() => {
@@ -664,7 +670,7 @@ export default function ReceptionHome() {
 
   const handleSelectDashFilter = useCallback((val: string) => {
     setDashFilter(val)
-    if (val && statusFilter !== 'all') {
+    if (statusFilter !== 'all') {
       setStatusFilter('all')
     }
   }, [statusFilter])
@@ -722,7 +728,7 @@ export default function ReceptionHome() {
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">Tiếp nhận & Điều phối lịch khám</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Danh sách lịch hẹn, kiểm tra thanh toán và tiếp nhận bệnh nhân · {!fromDate && !toDate ? 'Toàn bộ thời gian' : fromDate === toDate ? `Ngày ${formatDateVi(fromDate)}` : `Từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
+              Danh sách theo ngày đặt lịch · {!fromDate && !toDate ? 'Tất cả ngày đặt' : fromDate === toDate ? `Ngày đặt ${formatDateVi(fromDate)}` : `Đặt từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
             </p>
           </div>
         </div>

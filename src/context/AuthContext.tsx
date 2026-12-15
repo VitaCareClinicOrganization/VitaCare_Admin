@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiClient } from '../lib/api-client'
 import { getCurrentStaff } from '@/modules/auth/services/authService'
+import { closeRealtimeSocket } from '@/modules/admin/services/socket'
 import {
   clearStaffSession,
   getStaffSession,
@@ -39,6 +40,7 @@ export function AuthProvider({ children }) {
       } catch {
         // UI vẫn phải đóng phiên nếu cookie phía server đã hết hạn.
       } finally {
+        closeRealtimeSocket()
         clearStaffSession()
         setSession({ token: null, user: null })
         setIsLoggingOut(false)
@@ -60,6 +62,7 @@ export function AuthProvider({ children }) {
       return user
     } catch {
       if (version !== sessionVersion.current) return null
+      closeRealtimeSocket()
       clearStaffSession()
       setSession({ token: null, user: null })
       return null
@@ -71,6 +74,7 @@ export function AuthProvider({ children }) {
     window.addEventListener('staff-session-changed', syncRuntimeSession)
     const expireSession = () => {
       sessionVersion.current += 1
+      closeRealtimeSocket()
       clearStaffSession()
       setSession({ token: null, user: null })
     }

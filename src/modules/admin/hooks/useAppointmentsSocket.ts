@@ -34,12 +34,14 @@ export interface AppointmentStatusChangedEvent {
 export interface UseAppointmentsSocketOptions {
   onAppointmentBooked?: (event: AppointmentBookedEvent) => void
   onStatusChanged?: (event: AppointmentStatusChangedEvent) => void
+  onConnected?: () => void
   enabled?: boolean
 }
 
 export function useAppointmentsSocket({
   onAppointmentBooked,
   onStatusChanged,
+  onConnected,
   enabled = true,
 }: UseAppointmentsSocketOptions = {}) {
   const onBookedRef = useRef(onAppointmentBooked)
@@ -47,6 +49,9 @@ export function useAppointmentsSocket({
 
   const onStatusRef = useRef(onStatusChanged)
   onStatusRef.current = onStatusChanged
+
+  const onConnectedRef = useRef(onConnected)
+  onConnectedRef.current = onConnected
 
   useEffect(() => {
     if (!enabled) return
@@ -67,12 +72,16 @@ export function useAppointmentsSocket({
       }
     }
 
+    const handleConnected = () => onConnectedRef.current?.()
+
     socket.on('appointment:booked', handleBooked)
     socket.on('appointment:status_changed', handleStatusChanged)
+    socket.on('connect', handleConnected)
 
     return () => {
       socket.off('appointment:booked', handleBooked)
       socket.off('appointment:status_changed', handleStatusChanged)
+      socket.off('connect', handleConnected)
     }
   }, [enabled])
 }

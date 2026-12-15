@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from '@/common/hooks/useNextNavigation'
 import { useStaffLogout } from '@/common/hooks/useStaffLogout'
 import {
@@ -163,18 +163,6 @@ export default function DoctorHome() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [flashOk, setFlashOk] = useState('')
-  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const showNotice = useCallback((message: string) => {
-    setFlashOk(message)
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
-    flashTimerRef.current = setTimeout(() => setFlashOk(''), 8000)
-  }, [])
-
-  useEffect(() => () => {
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
-  }, [])
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('')
@@ -266,27 +254,9 @@ export default function DoctorHome() {
   // Lắng nghe realtime
   useAppointmentsSocket({
     enabled: Boolean(token && role === 'doctor'),
-    onAppointmentBooked: useCallback(async (event) => {
-      const rows = await loadAppointments({ silent: true })
-      const matched = rows.find((item: any) => String(item.id) === String(event.appointmentId))
-      if (matched) {
-        const patient = matched.patient?.fullName || event.patientName || 'Bệnh nhân'
-        const code = matched.ticket || matched.bookingCode || event.bookingCode
-        showNotice(`Lịch hẹn mới${code ? ` #${code}` : ''} (${patient}) vừa được đặt.`)
-      }
-    }, [loadAppointments, showNotice]),
-    onStatusChanged: useCallback(async (event) => {
-      const rows = await loadAppointments({ silent: true })
-      if (String(event.status || '').toUpperCase() === 'CHECKED_IN' && String(event.previousStatus || '').toUpperCase() !== 'CHECKED_IN') {
-        const matched = rows.find((item: any) => String(item.id) === String(event.appointmentId))
-        if (matched) {
-          const patient = matched.patient?.fullName || 'Bệnh nhân'
-          const code = matched.ticket || matched.bookingCode || event.bookingCode
-          const queue = matched.visitQueueNumber != null ? ` · STT ${matched.visitQueueNumber}` : ''
-          showNotice(`${patient}${code ? ` (#${code})` : ''} vừa check-in và đang chờ khám${queue}.`)
-        }
-      }
-    }, [loadAppointments, showNotice]),
+    onAppointmentBooked: useCallback(() => { void loadAppointments({ silent: true }) }, [loadAppointments]),
+    onStatusChanged: useCallback(() => { void loadAppointments({ silent: true }) }, [loadAppointments]),
+    onConnected: useCallback(() => { void loadAppointments({ silent: true }) }, [loadAppointments]),
   })
 
   const scopedAppointments = useMemo(() => appointments.filter(item => {
@@ -443,23 +413,6 @@ export default function DoctorHome() {
           </div>
         ) : null}
 
-        {/* Thông báo realtime nếu có */}
-        {!isScheduleView && flashOk ? (
-          <div className="p-3.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs shadow-2xs font-medium flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>{flashOk}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFlashOk('')}
-              className="text-emerald-700 hover:text-emerald-900 cursor-pointer shrink-0"
-              aria-label="Đóng thông báo"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ) : null}
 
         {/* Thông báo lỗi nếu có */}
         {!isScheduleView && error ? (
