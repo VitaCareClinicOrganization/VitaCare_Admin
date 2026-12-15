@@ -150,15 +150,15 @@ export default function ReceptionAppointmentTable({
                   }}
                 >
                   <option value="all">Tất cả trạng thái</option>
-                  <option value="pending">Chờ xác nhận</option>
-                  <option value="confirmed">Đã tiếp nhận</option>
-                  <option value="examined">Đã khám xong</option>
+                  <option value="pending">Chờ tiếp nhận</option>
+                  <option value="confirmed">Đã check-in</option>
+                  <option value="examined">Đã khám</option>
                   <option value="cancelled">Đã hủy</option>
                 </select>
               </div>
 
               <div className="flex-1 min-w-[130px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Từ ngày</label>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Từ ngày đặt</label>
                 <input
                   type="date"
                   className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-800"
@@ -168,7 +168,7 @@ export default function ReceptionAppointmentTable({
               </div>
 
               <div className="flex-1 min-w-[130px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Đến ngày</label>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Đến ngày đặt</label>
                 <input
                   type="date"
                   className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-800"
@@ -180,7 +180,7 @@ export default function ReceptionAppointmentTable({
               <button
                 type="button"
                 className={`py-1.5 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
-                  fromDate === ymd(new Date()) && toDate === ymd(new Date())
+                  fromDate === ymd(new Date()) && toDate === ymd(new Date()) && statusFilter === 'all' && !dashFilter && !listSearch.trim()
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
                     : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
                 }`}
@@ -188,25 +188,33 @@ export default function ReceptionAppointmentTable({
                   const todayStr = ymd(new Date())
                   setFromDate(todayStr)
                   setToDate(todayStr)
+                  setStatusFilter('all')
+                  setDashFilter('')
+                  setListSearch('')
+                  setQrListFocusTicket('')
                 }}
               >
-                Hôm nay
+                Đặt hôm nay
               </button>
 
               <button
                 type="button"
                 className={`py-1.5 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
-                  !fromDate && !toDate
+                  !fromDate && !toDate && statusFilter === 'all' && !dashFilter && !listSearch.trim()
                     ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
                     : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
                 }`}
                 onClick={() => {
                   setFromDate('')
                   setToDate('')
+                  setStatusFilter('all')
+                  setDashFilter('')
+                  setListSearch('')
+                  setQrListFocusTicket('')
                 }}
-                title="Bỏ giới hạn ngày để xem toàn bộ lịch khám trong hệ thống"
+                title="Bỏ giới hạn ngày đặt để xem toàn bộ lịch hẹn của cơ sở"
               >
-                Tất cả ngày
+                Tất cả ngày đặt
               </button>
 
               <button
@@ -229,7 +237,7 @@ export default function ReceptionAppointmentTable({
       <div className="px-4 py-2 flex items-center justify-between text-xs font-medium text-slate-500 bg-slate-50/50 border-b border-slate-100">
         <span>
           Hiển thị <strong>{filteredList.length}</strong> lịch hẹn
-          {fromDate || toDate ? ` · ${fromDate === toDate ? `Ngày: ${formatDateVi(fromDate)}` : `Từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}` : ' · Toàn bộ thời gian'}
+          {fromDate || toDate ? ` · ${fromDate === toDate ? `Ngày đặt: ${formatDateVi(fromDate)}` : `Đặt từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}` : ' · Tất cả ngày đặt'}
           {dashFilter ? ` · Đang lọc: ${dashFilterLabelVi(dashFilter)}` : ''}
           {listSearch.trim() ? ` · Từ khóa: «${listSearch.trim()}»` : ''}
         </span>
@@ -242,7 +250,7 @@ export default function ReceptionAppointmentTable({
             <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
               <th className="py-2.5 px-4">Mã vé</th>
               <th className="py-2.5 px-4 min-w-[160px]">Bệnh nhân</th>
-              <th className="py-2.5 px-4">Thời gian</th>
+              <th className="py-2.5 px-4">Lịch khám</th>
               <th className="py-2.5 px-4 min-w-[160px]">Bác sĩ / Chuyên khoa</th>
               <th className="py-2.5 px-4">Phòng khám</th>
               <th className="py-2.5 px-4 text-center">Thanh toán</th>
@@ -282,7 +290,10 @@ export default function ReceptionAppointmentTable({
                       {pastSlot && <span className="text-[10px] font-bold text-rose-700">Quá giờ</span>}
                     </div>
                     <div className="text-[10px] text-slate-400 mt-0.5">
-                      {appointmentSourceLabel(row)} · {formatDateTimeVi(row.createdAt)}
+                      {appointmentSourceLabel(row)}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      Đặt lúc: {formatDateTimeVi(row.createdAt)}
                     </div>
                   </td>
 

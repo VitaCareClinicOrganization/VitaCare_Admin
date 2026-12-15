@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminStatCard } from '@/common/components/ui'
+import ReceptionStatCard from '@/modules/reception/components/ReceptionStatCard'
 import { apiErrorMessage } from '@/lib/api-client'
 import { listMyCollections, type MyCollectionHistory } from '@/modules/admin/services/payments'
 
@@ -58,10 +58,10 @@ export default function MyCollectionsPanel({ refreshKey }: { refreshKey: number 
         <p>{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="mt-2 rounded border border-rose-300 px-3 py-1.5 font-semibold hover:bg-rose-100 cursor-pointer">Thử lại</button>
       </div> : <>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminStatCard label="Tiền tôi đã thu trong ngày" value={history ? money(history.totalAmount) : '—'} detail="Tổng giao dịch thu thành công" tone="emerald" loading={loading} />
-          <AdminStatCard label="Tiền mặt cần đối chiếu" value={history ? money(history.cashAmount) : '—'} detail="Các khoản bạn đã ghi nhận bằng tiền mặt" loading={loading} />
-          <AdminStatCard label="Chuyển khoản tại quầy" value={history ? money(history.transferAmount) : '—'} detail="Các khoản chuyển khoản do bạn ghi nhận" loading={loading} />
-          <AdminStatCard label="Giao dịch của tôi" value={history?.total ?? '—'} detail="Trong ngày đã chọn" loading={loading} />
+          <ReceptionStatCard label="Tiền tôi đã thu trong ngày" value={history ? money(history.totalAmount) : '—'} detail="Tổng giao dịch thu thành công" tone="emerald" loading={loading} />
+          <ReceptionStatCard label="Tiền mặt cần đối chiếu" value={history ? money(history.cashAmount) : '—'} detail="Các khoản bạn đã ghi nhận bằng tiền mặt" loading={loading} />
+          <ReceptionStatCard label="Chuyển khoản tại quầy" value={history ? money(history.transferAmount) : '—'} detail="Các khoản chuyển khoản do bạn ghi nhận" loading={loading} />
+          <ReceptionStatCard label="Giao dịch của tôi" value={history?.total ?? '—'} detail="Trong ngày đã chọn" loading={loading} />
         </div>
         <div className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white">
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Danh sách giao dịch thu tiền cá nhân">

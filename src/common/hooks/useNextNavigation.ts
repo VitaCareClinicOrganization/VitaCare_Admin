@@ -20,7 +20,12 @@ export function useNavigate() {
       }
       const pathname = String(to).split('?')[0]
       if (options.state !== undefined) {
-        sessionStorage.setItem(stateKey(pathname), JSON.stringify(options.state))
+        const state = pathname === '/reception'
+          ? { ...(options.state as Record<string, unknown>), applyReceptionFilters: true }
+          : options.state
+        sessionStorage.setItem(stateKey(pathname), JSON.stringify(state))
+      } else if (pathname === '/reception') {
+        sessionStorage.removeItem(stateKey(pathname))
       }
       if (options.replace) router.replace(to)
       else router.push(to)

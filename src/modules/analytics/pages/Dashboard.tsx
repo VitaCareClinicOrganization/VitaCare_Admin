@@ -1,8 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@/common/hooks/useNextNavigation'
+import { useAuth } from '@/common/hooks/useAuth'
 import { useStaffLogout } from '@/common/hooks/useStaffLogout'
+import { useAppointmentsSocket } from '@/modules/admin/hooks/useAppointmentsSocket'
 import {
   fetchReceptionSummary,
   fetchReceptionRoomsStatus,
@@ -10,7 +12,8 @@ import {
 } from '@/modules/admin/services/stats'
 import DoctorAppHeader from '@/modules/doctor/components/DoctorAppHeader'
 import RoleSidebar, { StaffMobileHeader } from '@/modules/portal/components/RoleSidebar'
-import { getStaffSession, isReceptionStaff, staffRole } from '@/modules/admin/utils/staffSession'
+import ReceptionStatCard from '@/modules/reception/components/ReceptionStatCard'
+import { isReceptionStaff, staffRole } from '@/modules/admin/utils/staffSession'
 import { UserPlus, Calendar, ArrowRight, RefreshCw, Users, QrCode } from 'lucide-react'
 
 const ROLE_LABEL: Record<string, string> = {
@@ -109,32 +112,14 @@ function SourceBars({ sources, total }: any) {
 }
 
 function KpiCard({ label, value, meta, tone, onClick, title }: any) {
-  const tones: Record<string, string> = {
-    warn: 'border-amber-200 bg-amber-50/40 text-amber-900',
-    info: 'border-blue-200 bg-blue-50/40 text-blue-900',
-    success: 'border-emerald-200 bg-emerald-50/40 text-emerald-900',
-    cancelled: 'border-slate-200 bg-slate-50/70 text-slate-600',
-  }
-  const cls = (tone && tones[tone]) || 'border-slate-200/90 bg-white text-slate-900'
-  return (
-    <button
-      type="button"
-      className={`rounded border p-4 text-left shadow-xs transition-all ${onClick ? 'hover:-translate-y-0.5 hover:shadow-md cursor-pointer' : 'cursor-default'} ${cls}`}
-      onClick={onClick}
-      disabled={!onClick}
-      title={title}
-    >
-      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
-      <span className="mt-1 block text-2xl font-extrabold">{value}</span>
-      {meta && <span className="mt-1 block text-[11px] text-slate-400">{meta}</span>}
-    </button>
-  )
+  const tones = { warn: 'amber', info: 'blue', success: 'emerald', cancelled: 'cancelled' } as const
+  return <ReceptionStatCard label={label} value={value} detail={meta} tone={tones[tone] || 'slate'} onClick={onClick} title={title} />
 }
 
 export default function Dashboard() {
   const { performLogout } = useStaffLogout()
   const navigate = useNavigate()
-  const { token, user } = useMemo(() => getStaffSession(), [])
+  const { token, user } = useAuth()
   const role = staffRole(user)
   const isDoctor = role === 'doctor'
   const showStaffExtras = isReceptionStaff(user)
@@ -159,21 +144,25 @@ export default function Dashboard() {
           })
         }
       } else {
-        const [summaryRes, roomsRes] = await Promise.all([
-          fetchReceptionSummary({ token }),
-          fetchReceptionRoomsStatus({ token }),
-        ])
+        const roomsRequest = fetchReceptionRoomsStatus({ token }).catch(() => null)
+        const summaryRes = await fetchReceptionSummary({ token })
         if (gen === fetchGenRef.current) {
-          setStats({
+          setError('')
+          setStats(previous => ({
             today: summaryRes.date,
             appointments: { today: summaryRes.appointments },
             revenueToday: summaryRes.revenueToday,
             sourcesToday: summaryRes.sourcesToday,
             patientsTotal: summaryRes.patientsTotal,
             todayActions: summaryRes.todayActions,
-            byRoomToday: roomsRes.rooms,
-          })
+            byRoomToday: previous?.byRoomToday ?? [],
+          }))
         }
+        void roomsRequest.then(roomsRes => {
+          if (roomsRes && gen === fetchGenRef.current) {
+            setStats(previous => previous ? { ...previous, byRoomToday: roomsRes.rooms } : previous)
+          }
+        })
       }
     } catch (err: any) {
       if (gen === fetchGenRef.current) {
@@ -184,6 +173,19 @@ export default function Dashboard() {
       if (gen === fetchGenRef.current) setLoading(false)
     }
   }, [token, isDoctor])
+
+  const refreshReceptionStats = useCallback((event: { branchId?: string }) => {
+    if (event.branchId == null || String(event.branchId) === String(user?.branchId ?? user?.branch?.id)) {
+      void loadStats({ silent: true })
+    }
+  }, [loadStats, user])
+
+  useAppointmentsSocket({
+    enabled: Boolean(token && role === 'receptionist'),
+    onAppointmentBooked: refreshReceptionStats,
+    onStatusChanged: refreshReceptionStats,
+    onConnected: useCallback(() => { void loadStats({ silent: true }) }, [loadStats]),
+  })
 
   useEffect(() => {
     if (!token || !user) { navigate('/login', { replace: true }); return }
@@ -334,11 +336,10 @@ export default function Dashboard() {
       />
       <StaffMobileHeader onOpenMenu={() => setMobileMenuOpen(true)} roleTitle={ROLE_LABEL[role] || 'Tiếp đón'} />
 
-      <main className="p-3.5 sm:p-5 md:p-7 max-w-[1500px] w-full mx-auto">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <main className="p-3.5 sm:p-5 md:p-6 max-w-[1600px] w-full mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">{ROLE_LABEL[role]}</p>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">Tổng quan thống kê</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Tổng quan thống kê</h1>
             <p className="mt-0.5 text-xs text-slate-500">
               {user?.fullName || user?.displayName || user?.email} · {formatDateYmd(stats?.today)}
             </p>
@@ -366,14 +367,14 @@ export default function Dashboard() {
             {/* 1. HÔM NAY: 5 Thẻ trạng thái KPI */}
             <section className="rounded border border-slate-200/90 bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Hôm nay</h2>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Lịch đặt hôm nay</h2>
                 {showStaffExtras && stats.patientsTotal != null && (
                   <p className="text-xs text-slate-500">Tổng {Number(stats.patientsTotal).toLocaleString('vi-VN')} bệnh nhân trong hệ thống.</p>
                 )}
               </div>
               <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                 <KpiCard label="Tổng lịch" value={todayTotal} meta="Bấm để xem tất cả" onClick={() => goReception('all')} />
-                <KpiCard label="Chờ xác nhận" value={pendingToday} tone="warn" meta="Cần thu phí / chọn phòng" onClick={() => goReception('pending')} />
+                <KpiCard label="Chờ tiếp nhận" value={pendingToday} tone="warn" meta="Chờ thu phí hoặc check-in" onClick={() => goReception('pending')} />
                 <KpiCard label="Đang chờ khám" value={today?.confirmed ?? 0} tone="info" meta="Đã tiếp nhận vào phòng" onClick={() => goReception('confirmed')} />
                 <KpiCard label="Đã khám" value={today?.examined ?? 0} tone="success" meta="Hoàn thành ca khám" onClick={() => goReception('examined')} />
                 <KpiCard label="Đã hủy" value={today?.cancelled ?? 0} tone="cancelled" meta="Hủy lịch hẹn" onClick={() => goReception('cancelled')} />

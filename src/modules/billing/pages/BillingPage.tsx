@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RefreshCw, Search, CreditCard, CheckCircle, Clock, AlertCircle, RotateCcw, QrCode } from 'lucide-react'
 import { useAuth } from '@/common/hooks/useAuth'
+import { useAppointmentsSocket } from '@/modules/admin/hooks/useAppointmentsSocket'
+import { useLocation, useNavigate } from '@/common/hooks/useNextNavigation'
+import ReceptionStatCard from '@/modules/reception/components/ReceptionStatCard'
 import {
   AdminButton,
   AdminPageHeader,
@@ -73,8 +76,11 @@ const REFUND_TABLE_COLUMNS = [
 
 export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boolean }) {
   const { user, token } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const role = staffRole(user)
   const isReceptionist = role === 'receptionist'
+  const StatCard = isReceptionist ? ReceptionStatCard : AdminStatCard
   const canViewRevenue = ['admin', 'branch_manager'].includes(role)
   const isStaff = ['receptionist', 'admin', 'branch_manager'].includes(role)
   const showCollectionMethod = isReceptionist && !refundsOnly
@@ -88,7 +94,7 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [view, setView] = useState<'invoices' | 'mine'>('invoices')
+  const [view, setView] = useState<'invoices' | 'mine'>(location.state?.billingView === 'mine' ? 'mine' : 'invoices')
   const [collectionsRefreshKey, setCollectionsRefreshKey] = useState(0)
 
   const [selectedItem, setSelectedItem] = useState<AppointmentRow | null>(null)
@@ -156,6 +162,16 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
       setLoading(false)
     }
   }, [isReceptionist, refundsOnly])
+
+  const refreshOnAppointment = useCallback((event: { branchId?: string }) => {
+    if (String(event.branchId) === String(user?.branchId ?? user?.branch?.id)) void loadData()
+  }, [loadData, user])
+
+  useAppointmentsSocket({
+    enabled: isReceptionist,
+    onAppointmentBooked: refreshOnAppointment,
+    onStatusChanged: refreshOnAppointment,
+  })
 
   useEffect(() => {
     void loadData()
@@ -289,15 +305,15 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
   return (
     <>
       <AdminPageHeader
-        title={refundsOnly ? 'Hoàn tiền' : isReceptionist ? 'Thu phí' : role === 'branch_manager' ? 'Thanh toán & Doanh thu' : 'Thanh toán & Hóa đơn'}
-        description={refundsOnly ? 'Theo dõi yêu cầu hoàn tiền tại chi nhánh. Mở chi tiết để xem khoản được duyệt và thông tin nhận tiền.' : isReceptionist ? 'Thu tiền mặt hoặc chuyển khoản tại quầy; tra cứu hóa đơn chưa thu và các khoản đã thu tại quầy.' : 'Theo dõi doanh thu, thu tiền trực tiếp và đối soát viện phí.'}
+        title={isReceptionist ? 'Thu phí & Hoàn tiền' : refundsOnly ? 'Hoàn tiền' : role === 'branch_manager' ? 'Thanh toán & Doanh thu' : 'Thanh toán & Hóa đơn'}
+        description={isReceptionist ? 'Thu phí tại quầy, theo dõi yêu cầu hoàn tiền và tra cứu lịch sử thu tiền của bạn.' : refundsOnly ? 'Theo dõi yêu cầu hoàn tiền tại chi nhánh. Mở chi tiết để xem khoản được duyệt và thông tin nhận tiền.' : 'Theo dõi doanh thu, thu tiền trực tiếp và đối soát viện phí.'}
       >
         <AdminButton
           variant="secondary"
           icon={RefreshCw}
           loading={loading}
           onClick={() => {
-            if (isReceptionist && view === 'mine') setCollectionsRefreshKey(value => value + 1)
+            if (isReceptionist && !refundsOnly && view === 'mine') setCollectionsRefreshKey(value => value + 1)
             else void loadData()
           }}
         >
@@ -312,39 +328,49 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
         </div>
       )}
 
-      {isReceptionist && !refundsOnly && <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Nội dung thu phí">
-        {([['invoices', 'Thu phí bệnh nhân'], ['mine', 'Lịch sử thu tiền của tôi']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={`rounded border px-4 py-2 text-xs font-semibold cursor-pointer ${view === value ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{label}</button>
-        ))}
+      {isReceptionist && <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Nội dung thu phí và hoàn tiền">
+        {([['invoices', 'Thu phí bệnh nhân'], ['refunds', 'Hoàn tiền'], ['mine', 'Lịch sử thu tiền của tôi']] as const).map(([value, label]) => {
+          const selected = refundsOnly ? value === 'refunds' : view === value
+          return <button key={value} type="button" aria-pressed={selected} onClick={() => {
+            if (value === 'refunds') {
+              if (!refundsOnly) navigate('/refunds')
+            } else if (refundsOnly) {
+              navigate('/billing', { state: { billingView: value } })
+            } else {
+              setView(value)
+              setStatusFilter('all')
+            }
+          }} className={`rounded border px-4 py-2 text-xs font-semibold cursor-pointer ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{label}</button>
+        })}
       </div>}
 
-      {isReceptionist && view === 'mine' ? <MyCollectionsPanel refreshKey={collectionsRefreshKey} /> : <>
+      {isReceptionist && !refundsOnly && view === 'mine' ? <MyCollectionsPanel refreshKey={collectionsRefreshKey} /> : <>
       {refundsOnly ? <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <AdminStatCard label="Chờ chuyển tiền" value={refundStats.approved} detail="Khoản hoàn đã được duyệt" tone="slate" />
-        <AdminStatCard label="Chờ xét duyệt" value={refundStats.review} detail="Cần quản lý chi nhánh xem xét" tone="amber" />
-        <AdminStatCard label="Tổng tiền chờ hoàn" value={money(refundStats.amount)} detail="Chỉ tính khoản đã được duyệt" tone="slate" />
+        <StatCard label="Chờ chuyển tiền" value={refundStats.approved} detail="Khoản hoàn đã được duyệt" tone="slate" />
+        <StatCard label="Chờ xét duyệt" value={refundStats.review} detail="Cần quản lý chi nhánh xem xét" tone="amber" />
+        <StatCard label="Tổng tiền chờ hoàn" value={money(refundStats.amount)} detail="Chỉ tính khoản đã được duyệt" tone="slate" />
       </div> : <div className={`mt-5 grid gap-4 sm:grid-cols-2 ${canViewRevenue ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
         {canViewRevenue && (
-          <AdminStatCard
+          <StatCard
             label="Doanh thu đã thu"
             value={money(stats.rev)}
             detail={`${stats.paid} hóa đơn thành công`}
             tone="emerald"
           />
         )}
-        <AdminStatCard
+        <StatCard
           label="Đã thanh toán"
           value={stats.paid}
           detail="Hoàn tất"
           tone="slate"
         />
-        <AdminStatCard
+        <StatCard
           label="Chờ thanh toán"
           value={stats.pend}
           detail="Cần thu tại quầy"
           tone="amber"
         />
-        <AdminStatCard
+        <StatCard
           label="Đã hủy / Hoàn tiền"
           value={stats.canc}
           detail="Không ghi nhận thu"

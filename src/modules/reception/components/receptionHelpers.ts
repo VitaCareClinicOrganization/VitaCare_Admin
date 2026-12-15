@@ -306,8 +306,10 @@ export function readReceptionNavState(location: any) {
   const todayStr = ymd(new Date())
   const from = String(location?.state?.fromDate || todayStr).trim()
   const to = String(location?.state?.toDate || todayStr).trim()
-  const st = String(location?.state?.statusFilter || '').trim()
-  const dashFilter = String(location?.state?.dashFilter || '').trim()
+  const hasFreshFilter = location?.state?.applyReceptionFilters === true
+  const st = hasFreshFilter ? String(location?.state?.statusFilter || '').trim() : ''
+  const rawDashFilter = hasFreshFilter ? String(location?.state?.dashFilter || '').trim() : ''
+  const dashFilter = ['pending_checkin', 'unpaid'].includes(rawDashFilter) ? 'awaiting_reception' : rawDashFilter
   const openQrScan = false
   const openCccd = false
   const ticket = String(location?.state?.ticket || location?.state?.bookingCode || '').trim()
@@ -324,11 +326,12 @@ export function readReceptionNavState(location: any) {
 }
 
 export function dashFilterLabelVi(key: string): string {
+  if (key === 'awaiting_reception') return 'Chờ tiếp nhận'
   if (key === 'pending_checkin') return 'Chờ tiếp đón (Check-in)'
   if (key === 'unpaid') return 'Chờ đóng phí'
   if (key === 'checked_in') return 'Đã check-in (Chờ khám)'
-  if (key === 'completed') return 'Đang / Đã khám'
-  if (key === 'cancelled') return 'Đã hủy / Quá giờ'
+  if (key === 'completed') return 'Đã khám'
+  if (key === 'cancelled') return 'Đã hủy'
   if (key === 'expiring') return 'Quá giờ hẹn'
   if (key === 'noRoom') return 'Chưa chọn phòng'
   if (key === 'ready') return 'Sẵn sàng xác nhận'
@@ -406,6 +409,7 @@ export function matchesDashFilter(row: any, dashFilter: string): boolean {
   }
 
   const bucket = getAppointmentWorkflowBucket(row)
+  if (f === 'awaiting_reception') return bucket === 'pending_checkin' || bucket === 'unpaid'
   return bucket === f
 }
 

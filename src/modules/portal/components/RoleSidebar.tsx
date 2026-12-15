@@ -115,8 +115,7 @@ export default function RoleSidebar({
         ['reception', 'Tiếp nhận', '/reception'],
         ['patients', 'Bệnh nhân', '/reception/patients'],
         ['registration', 'Đăng ký bệnh nhân', '/registration'],
-        ['billing', 'Thu phí', '/billing'],
-        ['refunds', 'Hoàn tiền', '/refunds'],
+        ['billing', 'Thu phí & Hoàn tiền', '/billing'],
       ]
 
   const name = String(user?.fullName || user?.displayName || user?.email || (doctor ? 'Bác sĩ' : 'Nhân viên'))
@@ -188,7 +187,7 @@ export default function RoleSidebar({
         <nav className="flex-1 space-y-1 overflow-y-auto p-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {links.map(([id, label, href]) => {
             const IconComp = ICON_MAP[id] || LayoutDashboard
-            const selected = active === id || (active === 'exam' && id === 'calendar')
+            const selected = active === id || (active === 'refunds' && id === 'billing') || (active === 'exam' && id === 'calendar')
             return (
               <button
                 key={id}
