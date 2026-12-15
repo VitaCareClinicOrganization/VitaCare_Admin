@@ -11,6 +11,11 @@ const inter = Inter({
 export const metadata = {
   title: 'VitaCare Clinic — Admin Portal',
   description: 'Cổng vận hành phòng khám VitaCare',
+  icons: {
+    icon: '/imgs/logo/logo_favicon.png',
+    shortcut: '/imgs/logo/logo_favicon.png',
+    apple: '/imgs/logo/logo_favicon.png',
+  },
 }
 
 export default function RootLayout({ children }) {

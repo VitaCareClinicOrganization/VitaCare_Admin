@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { io, Socket } from "socket.io-client";
 import { getSocketBaseUrl } from "@/lib/api-client";
+import { getSocketTokenAction } from "@/modules/auth/services/socketToken.action";
 
 export interface ChatMessage {
   id?: string;
@@ -224,93 +225,103 @@ export function useWebRTC({
   useEffect(() => {
     if (!localStream || leavingRef.current) return;
     setMessages([]);
+    let cancelled = false;
+    let activeSocket: Socket | null = null;
 
     setConnectionStatus("connecting");
     const socketBase = getSocketBaseUrl(serverUrl);
-    const socket = io(`${socketBase}/telehealth`, {
-      transports: ["websocket"],
-      withCredentials: true,
-    });
 
-    socketRef.current = socket;
+    void getSocketTokenAction()
+      .catch(() => null)
+      .then((token) => {
+        if (cancelled) return;
+        const socket = io(`${socketBase}/telehealth`, {
+          transports: ["websocket"],
+          withCredentials: true,
+          ...(token ? { auth: { token } } : {}),
+        });
+        activeSocket = socket;
+        socketRef.current = socket;
 
-    socket.on("connect_error", (err) => {
-      console.error("Socket telehealth connect error:", err.message);
-    });
+        socket.on("connect_error", (err) => {
+          console.error("Socket telehealth connect error:", err.message);
+        });
 
-    socket.on("connect", () => {
-      setIsConnected(true);
-      socket.emit("join:telehealth-room", {
-        appointmentId,
-        userId,
-        name: userName,
-        role: userRole,
-        avatarUrl: userAvatar,
+        socket.on("connect", () => {
+          setIsConnected(true);
+          socket.emit("join:telehealth-room", {
+            appointmentId,
+            userId,
+            name: userName,
+            role: userRole,
+            avatarUrl: userAvatar,
+          });
+        });
+
+        socket.on("telehealth:joined-success", (data) => {
+          setMessages(previous => mergeChatMessages(data.messages || [], previous));
+          if (data.otherPeer) {
+            setIsPeerInRoom(true);
+            setPeerInfo(data.otherPeer);
+            targetSocketIdRef.current = data.otherPeer.socketId;
+
+            if (userRole === "DOCTOR") {
+              sendOffer(data.otherPeer.socketId);
+            }
+          } else {
+            setConnectionStatus("waiting_peer");
+          }
+        });
+
+        socket.on("telehealth:peer-joined", (data) => {
+          setIsPeerInRoom(true);
+          setPeerInfo(data.newPeer);
+          targetSocketIdRef.current = data.newPeer.socketId;
+
+          if (userRole === "DOCTOR") {
+            sendOffer(data.newPeer.socketId);
+          }
+        });
+
+        socket.on("telehealth:peer-left", () => {
+          setIsPeerInRoom(false);
+          setRemoteStream(null);
+          setConnectionStatus("waiting_peer");
+          if (peerConnectionRef.current) {
+            peerConnectionRef.current.close();
+            peerConnectionRef.current = null;
+          }
+        });
+
+        socket.on("webrtc:signal", (payload) => {
+          const { senderSocketId, signalData } = payload;
+          if (signalData.type === "offer") {
+            handleReceiveOffer(senderSocketId, signalData.sdp);
+          } else if (signalData.type === "answer") {
+            handleReceiveAnswer(signalData.sdp);
+          } else if (signalData.type === "candidate") {
+            handleReceiveCandidate(signalData.candidate);
+          }
+        });
+
+        socket.on("telehealth:peer-media-toggled", (data) => {
+          if (typeof data.isAudioMuted === "boolean") setPeerAudioMuted(data.isAudioMuted);
+          if (typeof data.isVideoOff === "boolean") setPeerVideoOff(data.isVideoOff);
+        });
+
+        socket.on("telehealth:new-chat", (msg: ChatMessage) => {
+          setMessages((prev) => mergeChatMessages(prev, [msg]));
+        });
+
+        socket.on("telehealth:call-ended", () => {
+          setConnectionStatus("disconnected");
+          onCallEndedRef.current?.();
+        });
       });
-    });
-
-    socket.on("telehealth:joined-success", (data) => {
-      setMessages(previous => mergeChatMessages(data.messages || [], previous));
-      if (data.otherPeer) {
-        setIsPeerInRoom(true);
-        setPeerInfo(data.otherPeer);
-        targetSocketIdRef.current = data.otherPeer.socketId;
-
-        if (userRole === "DOCTOR") {
-          sendOffer(data.otherPeer.socketId);
-        }
-      } else {
-        setConnectionStatus("waiting_peer");
-      }
-    });
-
-    socket.on("telehealth:peer-joined", (data) => {
-      setIsPeerInRoom(true);
-      setPeerInfo(data.newPeer);
-      targetSocketIdRef.current = data.newPeer.socketId;
-
-      if (userRole === "DOCTOR") {
-        sendOffer(data.newPeer.socketId);
-      }
-    });
-
-    socket.on("telehealth:peer-left", () => {
-      setIsPeerInRoom(false);
-      setRemoteStream(null);
-      setConnectionStatus("waiting_peer");
-      if (peerConnectionRef.current) {
-        peerConnectionRef.current.close();
-        peerConnectionRef.current = null;
-      }
-    });
-
-    socket.on("webrtc:signal", (payload) => {
-      const { senderSocketId, signalData } = payload;
-      if (signalData.type === "offer") {
-        handleReceiveOffer(senderSocketId, signalData.sdp);
-      } else if (signalData.type === "answer") {
-        handleReceiveAnswer(signalData.sdp);
-      } else if (signalData.type === "candidate") {
-        handleReceiveCandidate(signalData.candidate);
-      }
-    });
-
-    socket.on("telehealth:peer-media-toggled", (data) => {
-      if (typeof data.isAudioMuted === "boolean") setPeerAudioMuted(data.isAudioMuted);
-      if (typeof data.isVideoOff === "boolean") setPeerVideoOff(data.isVideoOff);
-    });
-
-    socket.on("telehealth:new-chat", (msg: ChatMessage) => {
-      setMessages((prev) => mergeChatMessages(prev, [msg]));
-    });
-
-    socket.on("telehealth:call-ended", () => {
-      setConnectionStatus("disconnected");
-      onCallEndedRef.current?.();
-    });
 
     return () => {
-      socket.disconnect();
+      cancelled = true;
+      activeSocket?.disconnect();
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
         peerConnectionRef.current = null;
