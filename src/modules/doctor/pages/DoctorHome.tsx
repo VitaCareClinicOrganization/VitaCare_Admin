@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from '@/common/hooks/useNextNavigation'
 import { useStaffLogout } from '@/common/hooks/useStaffLogout'
+import { compareOnsiteWaitingAppointments, isLateCheckIn } from '../utils/queueOrder'
 import {
   Calendar,
   Clock,
@@ -296,10 +297,7 @@ export default function DoctorHome() {
     }
 
     if (isWaitingView) {
-      // Ưu tiên sắp xếp danh sách chờ khám:
-      // 1. Thời gian check-in tại quầy (checkedInAt) tăng dần (ai check-in trước khám trước)
-      // 2. Số thứ tự khám (visitQueueNumber / queueNumber)
-      // 3. Khung giờ khám (startTime)
+      // Hàng đợi khám trực tiếp: đúng giờ xếp trước theo STT; đến trễ (> endTime) xếp sau theo giờ check-in (vẫn giữ nguyên STT gốc)
       return [...list].sort((a, b) => {
         const dateOrder = String(a.appointmentDate || '').localeCompare(String(b.appointmentDate || ''))
         if (dateOrder) return dateOrder
@@ -307,23 +305,7 @@ export default function DoctorHome() {
           const timeOrder = String(a.startTime || '').localeCompare(String(b.startTime || ''))
           if (timeOrder) return timeOrder
         }
-        if (a.checkedInAt && b.checkedInAt) {
-          const tA = new Date(a.checkedInAt).getTime()
-          const tB = new Date(b.checkedInAt).getTime()
-          if (tA !== tB) return tA - tB
-        } else if (a.checkedInAt && !b.checkedInAt) {
-          return -1
-        } else if (!a.checkedInAt && b.checkedInAt) {
-          return 1
-        }
-
-        const qA = Number(a.visitQueueNumber || a.queueNumber || 999999)
-        const qB = Number(b.visitQueueNumber || b.queueNumber || 999999)
-        if (qA !== qB) return qA - qB
-
-        const timeA = String(a.startTime || '99:99')
-        const timeB = String(b.startTime || '99:99')
-        return timeA.localeCompare(timeB)
+        return compareOnsiteWaitingAppointments(a, b)
       })
     }
 
@@ -642,6 +624,7 @@ export default function DoctorHome() {
                               {item.checkedInAt ? (
                                 <span className="text-[10px] text-blue-700 font-semibold flex items-center gap-1 mt-0.5">
                                   Check-in: {new Date(item.checkedInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                  {isLateCheckIn(item) ? <span className="text-amber-700 font-semibold">(Đến trễ)</span> : null}
                                 </span>
                               ) : null}
                             </td>

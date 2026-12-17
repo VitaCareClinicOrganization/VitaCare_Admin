@@ -342,305 +342,305 @@ export default function ReceptionDetailModal({
             <p className="mt-2 text-xs font-semibold text-blue-900">{isPaid ? 'Đã thanh toán trực tuyến.' : 'Hệ thống chưa xác nhận thanh toán. Cần đối soát giao dịch trước khi xử lý; không thu thêm tại quầy.'}</p>
           </section>
         ) : (
-        <>
-        {/* 2 Khối: Thu phí & Điều phối */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-          <section className="bg-slate-50 border border-slate-200/80 rounded p-4 flex flex-col justify-between">
-            <div>
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Thu phí khám ban đầu</h3>
-              <div className="flex items-baseline justify-between p-3 bg-white border border-slate-200 rounded mb-3">
-                <span className="text-xs font-medium text-slate-600">Số tiền phí khám:</span>
-                <strong className="text-xl font-extrabold text-emerald-700">{formatVnd(consultationFee)}</strong>
-              </div>
-
-              {isPaid ? (
-                <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded space-y-1.5 text-xs text-emerald-950">
-                  <div className="font-bold flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-emerald-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                      <span>{isOnlinePaid ? 'Đã thanh toán (Online)' : 'Đã thu phí tại quầy'}</span>
-                    </div>
-                    {isOnlinePaid && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                        Cổng trực tuyến
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-emerald-700">
-                    Phương thức: <strong>{isOnlinePaid ? 'MoMo / Trực tuyến' : paymentMethodLabel(activeDetail.payment?.method)}</strong>
-                    {activeDetail.payment?.paidAt && ` · ${formatDateTimeVi(activeDetail.payment?.paidAt)}`}
-                  </p>
-                  {activeDetail.payment?.transactionId && (
-                    <p className="text-[11px] text-slate-700 font-mono">
-                      Mã giao dịch: <strong>{activeDetail.payment.transactionId}</strong>
-                    </p>
-                  )}
-                  {activeDetail.payment?.paidBy && (
-                    <p className="text-[11px] text-emerald-700">
-                      Thu ngân: <strong>{formatPaidByLine(activeDetail.payment.paidBy)}</strong>
-                    </p>
-                  )}
-                  {isOnlinePaid && (
-                    <div className="mt-1 pt-1.5 border-t border-emerald-200/70 text-[11px] text-emerald-800">
-                      ✓ Đã nhận diện thanh toán trước. Bỏ qua bước thu tiền tại quầy. Nhân viên tiếp nhận chọn phòng và bấm <strong>Xác nhận tiếp đón</strong>.
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Phương thức thu tiền:</label>
-                    <select
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600"
-                      value={paymentMethod}
-                      disabled={!canEditStatus || paymentSaving}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                    >
-                      <option value="cash">Tiền mặt</option>
-                      <option value="vietqr">Chuyển khoản VietQR</option>
-                    </select>
+          <>
+            {/* 2 Khối: Thu phí & Điều phối */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <section className="bg-slate-50 border border-slate-200/80 rounded p-4 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Thu phí khám ban đầu</h3>
+                  <div className="flex items-baseline justify-between p-3 bg-white border border-slate-200 rounded mb-3">
+                    <span className="text-xs font-medium text-slate-600">Số tiền phí khám:</span>
+                    <strong className="text-xl font-extrabold text-emerald-700">{formatVnd(consultationFee)}</strong>
                   </div>
 
-                  {/* VietQR Display */}
-                  {paymentMethod === 'vietqr' && (
-                    <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <QrCode className="w-4 h-4 text-emerald-700" />
-                          <span className="text-xs font-bold text-emerald-800">Chuyển khoản VietQR</span>
+                  {isPaid ? (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded space-y-1.5 text-xs text-emerald-950">
+                      <div className="font-bold flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-emerald-800">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                          <span>{isOnlinePaid ? 'Đã thanh toán (Online)' : 'Đã thu phí tại quầy'}</span>
                         </div>
-                        <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded border border-emerald-200">
-                          Quét mã ngân hàng
-                        </span>
+                        {isOnlinePaid && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            Cổng trực tuyến
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-emerald-700">
+                        Phương thức: <strong>{isOnlinePaid ? 'MoMo / Trực tuyến' : paymentMethodLabel(activeDetail.payment?.method)}</strong>
+                        {activeDetail.payment?.paidAt && ` · ${formatDateTimeVi(activeDetail.payment?.paidAt)}`}
+                      </p>
+                      {activeDetail.payment?.transactionId && (
+                        <p className="text-[11px] text-slate-700 font-mono">
+                          Mã giao dịch: <strong>{activeDetail.payment.transactionId}</strong>
+                        </p>
+                      )}
+                      {activeDetail.payment?.paidBy && (
+                        <p className="text-[11px] text-emerald-700">
+                          Thu ngân: <strong>{formatPaidByLine(activeDetail.payment.paidBy)}</strong>
+                        </p>
+                      )}
+                      {isOnlinePaid && (
+                        <div className="mt-1 pt-1.5 border-t border-emerald-200/70 text-[11px] text-emerald-800">
+                          ✓ Đã nhận diện thanh toán trước. Bỏ qua bước thu tiền tại quầy. Nhân viên tiếp nhận chọn phòng và bấm <strong>Xác nhận tiếp đón</strong>.
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Phương thức thu tiền:</label>
+                        <select
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600"
+                          value={paymentMethod}
+                          disabled={!canEditStatus || paymentSaving}
+                          onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                          <option value="cash">Tiền mặt</option>
+                          <option value="vietqr">Chuyển khoản VietQR</option>
+                        </select>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-2.5 rounded border border-emerald-100 shadow-2xs">
-                        <div className="relative shrink-0 p-1.5 bg-white border border-emerald-200 rounded shadow-xs">
-                          <img
-                            src={qrUrl}
-                            alt="Mã QR VietQR"
-                            className="w-28 h-28 object-contain rounded"
-                            loading="eager"
-                          />
-                        </div>
+                      {/* VietQR Display */}
+                      {paymentMethod === 'vietqr' && (
+                        <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1.5">
+                              <QrCode className="w-4 h-4 text-emerald-700" />
+                              <span className="text-xs font-bold text-emerald-800">Chuyển khoản VietQR</span>
+                            </div>
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded border border-emerald-200">
+                              Quét mã ngân hàng
+                            </span>
+                          </div>
 
-                        <div className="flex-1 min-w-0 space-y-1 text-xs">
-                          <div>
-                            <span className="text-[10px] text-slate-500 block">Số tiền phí khám:</span>
-                            <strong className="text-sm font-extrabold text-emerald-800">{formatVnd(consultationFee)}</strong>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-slate-500 block">Ngân hàng & Chủ TK:</span>
-                            <span className="font-semibold text-slate-800 text-[11px] truncate block">MB Bank - PHÒNG KHÁM VITACARE</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-slate-500 block">Số tài khoản:</span>
-                            <span className="font-mono font-bold text-slate-800 text-[11px]">0987654321</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-slate-500 block">Nội dung chuyển:</span>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <code className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono text-[11px] font-bold text-slate-800 truncate">
-                                {transferNote}
-                              </code>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyNote(transferNote)}
-                                className="p-1 rounded hover:bg-emerald-100 text-emerald-700 transition cursor-pointer"
-                                title="Sao chép nội dung"
-                              >
-                                {copiedNote ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                              </button>
+                          <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-2.5 rounded border border-emerald-100 shadow-2xs">
+                            <div className="relative shrink-0 p-1.5 bg-white border border-emerald-200 rounded shadow-xs">
+                              <img
+                                src={qrUrl}
+                                alt="Mã QR VietQR"
+                                className="w-28 h-28 object-contain rounded"
+                                loading="eager"
+                              />
+                            </div>
+
+                            <div className="flex-1 min-w-0 space-y-1 text-xs">
+                              <div>
+                                <span className="text-[10px] text-slate-500 block">Số tiền phí khám:</span>
+                                <strong className="text-sm font-extrabold text-emerald-800">{formatVnd(consultationFee)}</strong>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-500 block">Ngân hàng & Chủ TK:</span>
+                                <span className="font-semibold text-slate-800 text-[11px] truncate block">MB Bank - PHÒNG KHÁM VITACARE</span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-500 block">Số tài khoản:</span>
+                                <span className="font-mono font-bold text-slate-800 text-[11px]">0987654321</span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-500 block">Nội dung chuyển:</span>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <code className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono text-[11px] font-bold text-slate-800 truncate">
+                                    {transferNote}
+                                  </code>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyNote(transferNote)}
+                                    className="p-1 rounded hover:bg-emerald-100 text-emerald-700 transition cursor-pointer"
+                                    title="Sao chép nội dung"
+                                  >
+                                    {copiedNote ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           </div>
+
+                          <div className="text-[10px] text-emerald-800 bg-emerald-100/60 p-2 rounded border border-emerald-200/50 flex items-start gap-1.5 leading-tight">
+                            <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                            <span>Bệnh nhân mở ứng dụng <strong>Ngân hàng bất kỳ</strong> &gt; chọn <strong>Quét mã QR</strong> để hoàn tất chuyển khoản.</span>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
-                      <div className="text-[10px] text-emerald-800 bg-emerald-100/60 p-2 rounded border border-emerald-200/50 flex items-start gap-1.5 leading-tight">
-                        <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>Bệnh nhân mở ứng dụng <strong>Ngân hàng bất kỳ</strong> &gt; chọn <strong>Quét mã QR</strong> để hoàn tất chuyển khoản.</span>
-                      </div>
+                      {paymentErr && (
+                        <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded font-semibold">
+                          {paymentErr}
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        className="w-full py-2 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                        disabled={!canEditStatus || paymentSaving}
+                        onClick={handleRecordPayment}
+                      >
+                        {paymentSaving ? (
+                          <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang xử lý…</>
+                        ) : (
+                          paymentMethod === 'vietqr'
+                            ? 'Xác nhận đã nhận tiền chuyển khoản & Tiếp đón'
+                            : 'Thu tiền mặt & Tự động xác nhận'
+                        )}
+                      </button>
+
                     </div>
                   )}
-
-                  {paymentErr && (
-                    <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded font-semibold">
-                      {paymentErr}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    className="w-full py-2 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
-                    disabled={!canEditStatus || paymentSaving}
-                    onClick={handleRecordPayment}
-                  >
-                    {paymentSaving ? (
-                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang xử lý…</>
-                    ) : (
-                      paymentMethod === 'vietqr'
-                        ? 'Xác nhận đã nhận tiền chuyển khoản & Tiếp đón'
-                        : 'Thu tiền mặt & Tự động xác nhận'
-                    )}
-                  </button>
-
                 </div>
-              )}
-            </div>
-          </section>
+              </section>
 
-          <section className="bg-slate-50 border border-slate-200/80 rounded p-4 space-y-3">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Thông tin tiếp nhận</h3>
+              <section className="bg-slate-50 border border-slate-200/80 rounded p-4 space-y-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Thông tin tiếp nhận</h3>
 
-            <div>
-              <span className="block text-[11px] font-bold text-slate-700 mb-1">Phòng khám theo ca bác sĩ</span>
-              <p className="text-xs font-medium text-slate-800">
-                {activeDetail?.isTelehealth || activeDetail?.bookingMethod?.code === 'ONLINE_CONSULTATION'
-                  ? 'Tư vấn trực tuyến'
-                  : activeDetail?.clinicRoomName || 'Chưa phân phòng'}
-              </p>
-            </div>
+                <div>
+                  <span className="block text-[11px] font-bold text-slate-700 mb-1">Phòng khám theo ca bác sĩ</span>
+                  <p className="text-xs font-medium text-slate-800">
+                    {activeDetail?.isTelehealth || activeDetail?.bookingMethod?.code === 'ONLINE_CONSULTATION'
+                      ? 'Tư vấn trực tuyến'
+                      : activeDetail?.clinicRoomName || 'Chưa phân phòng'}
+                  </p>
+                </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Số thứ tự khám (STT)</label>
-              <input
-                type="number"
-                min="1"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600"
-                placeholder="STT đã cấp khi đặt lịch"
-                value={visitQueueDraft}
-                disabled={saving || (!canEditStatus && activeDetail?.workflowStatus !== 'CONFIRMED')}
-                onChange={(e) => setVisitQueueDraft(e.target.value)}
-              />
-            </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Số thứ tự khám (STT)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600"
+                    placeholder="STT đã cấp khi đặt lịch"
+                    value={visitQueueDraft}
+                    disabled={saving || (!canEditStatus && activeDetail?.workflowStatus !== 'CONFIRMED')}
+                    onChange={(e) => setVisitQueueDraft(e.target.value)}
+                  />
+                </div>
 
-            {/* Actions */}
-            <div className="pt-2 flex flex-wrap items-center gap-2">
-              {activeDetail?.workflowStatus === 'CHECKED_IN' ? (
-                <>
-                  <div className="flex-1 py-2 px-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded text-xs font-bold flex items-center justify-center">
-                    ✓ Đã Check-in {visitQueueDraft ? `(STT: ${visitQueueDraft})` : ''}
+                {/* Actions */}
+                <div className="pt-2 flex flex-wrap items-center gap-2">
+                  {activeDetail?.workflowStatus === 'CHECKED_IN' ? (
+                    <>
+                      <div className="flex-1 py-2 px-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded text-xs font-bold flex items-center justify-center">
+                        ✓ Đã Check-in {visitQueueDraft ? `(STT: ${visitQueueDraft})` : ''}
+                      </div>
+                      {onMarkCompleted && (
+                        <button
+                          type="button"
+                          className="py-2 px-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
+                          disabled={saving}
+                          onClick={onMarkCompleted}
+                        >
+                          Khám xong
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
+                        onClick={openRegistrationFromActive}
+                      >
+                        Phiếu đăng ký
+                      </button>
+                    </>
+                  ) : activeDetail?.workflowStatus === 'CONFIRMED' ? (
+                    <>
+                      {handleManualCheckIn && (
+                        <button
+                          type="button"
+                          className="flex-1 py-2 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                          disabled={saving || !isCheckInDay}
+                          title={isCheckInDay ? undefined : 'Chỉ được check-in đúng ngày khám.'}
+                          onClick={handleManualCheckIn}
+                        >
+                          {saving ? 'Đang xử lý…' : 'Xác nhận tiếp đón'}
+                        </button>
+                      )}
+                      {!isCheckInDay && (
+                        <p className="w-full text-xs text-amber-700" role="status">
+                          Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
+                        onClick={openRegistrationFromActive}
+                      >
+                        Phiếu đăng ký
+                      </button>
+                      <Can permission={AppPermission.APPOINTMENT_CANCEL}>
+                        <button
+                          type="button"
+                          className="py-2 px-3 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
+                          disabled={saving}
+                          onClick={handleCancelAppointment}
+                        >
+                          Hủy lịch
+                        </button>
+                      </Can>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="flex-1 py-2 px-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
+                        disabled={!canFinishConfirm || saving}
+                        onClick={handleFinishConfirm}
+                      >
+                        {saving ? 'Đang lưu…' : 'Hoàn tất xác nhận'}
+                      </button>
+                      <Can permission={AppPermission.APPOINTMENT_CANCEL}>
+                        <button
+                          type="button"
+                          className="py-2 px-3 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
+                          disabled={!canEditStatus || saving}
+                          onClick={handleCancelAppointment}
+                        >
+                          Từ chối / Hủy
+                        </button>
+                      </Can>
+                      <button
+                        type="button"
+                        className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
+                        onClick={openRegistrationFromActive}
+                      >
+                        Phiếu đăng ký
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* In ấn */}
+                <div className="pt-3 border-t border-slate-200">
+                  <span className="block text-[11px] font-bold text-slate-600 mb-1.5">In ấn hồ sơ:</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="flex-1 py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5"
+                      disabled={printBothDisabled}
+                      onClick={printBothFromDetail}
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-500" />
+                      <span>In cả hai</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40"
+                      disabled={printSlipDisabled}
+                      onClick={printSlipOnly}
+                    >
+                      In phiếu khám
+                    </button>
+                    <button
+                      type="button"
+                      className="py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40"
+                      disabled={printInvoiceDisabled}
+                      onClick={printInvoiceOnly}
+                    >
+                      In hóa đơn
+                    </button>
                   </div>
-                  {onMarkCompleted && (
-                    <button
-                      type="button"
-                      className="py-2 px-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
-                      disabled={saving}
-                      onClick={onMarkCompleted}
-                    >
-                      Khám xong
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
-                    onClick={openRegistrationFromActive}
-                  >
-                    Phiếu đăng ký
-                  </button>
-                </>
-              ) : activeDetail?.workflowStatus === 'CONFIRMED' ? (
-                <>
-                  {handleManualCheckIn && (
-                    <button
-                      type="button"
-                      className="flex-1 py-2 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
-                      disabled={saving || !isCheckInDay}
-                      title={isCheckInDay ? undefined : 'Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.'}
-                      onClick={handleManualCheckIn}
-                    >
-                      {saving ? 'Đang xử lý…' : 'Xác nhận tiếp đón'}
-                    </button>
-                  )}
-                  {!isCheckInDay && (
-                    <p className="w-full text-xs text-amber-700" role="status">
-                      Chỉ được check-in trong đúng ngày khám theo giờ Việt Nam.
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
-                    onClick={openRegistrationFromActive}
-                  >
-                    Phiếu đăng ký
-                  </button>
-                  <Can permission={AppPermission.APPOINTMENT_CANCEL}>
-                    <button
-                      type="button"
-                      className="py-2 px-3 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
-                      disabled={saving}
-                      onClick={handleCancelAppointment}
-                    >
-                      Hủy lịch
-                    </button>
-                  </Can>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="flex-1 py-2 px-3.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
-                    disabled={!canFinishConfirm || saving}
-                    onClick={handleFinishConfirm}
-                  >
-                    {saving ? 'Đang lưu…' : 'Hoàn tất xác nhận'}
-                  </button>
-                  <Can permission={AppPermission.APPOINTMENT_CANCEL}>
-                    <button
-                      type="button"
-                      className="py-2 px-3 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold rounded transition cursor-pointer disabled:opacity-40"
-                      disabled={!canEditStatus || saving}
-                      onClick={handleCancelAppointment}
-                    >
-                      Từ chối / Hủy
-                    </button>
-                  </Can>
-                  <button
-                    type="button"
-                    className="py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded transition cursor-pointer"
-                    onClick={openRegistrationFromActive}
-                  >
-                    Phiếu đăng ký
-                  </button>
-                </>
-              )}
+                </div>
+              </section>
             </div>
 
-            {/* In ấn */}
-            <div className="pt-3 border-t border-slate-200">
-              <span className="block text-[11px] font-bold text-slate-600 mb-1.5">In ấn hồ sơ:</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="flex-1 py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40 flex items-center justify-center gap-1.5"
-                  disabled={printBothDisabled}
-                  onClick={printBothFromDetail}
-                >
-                  <Printer className="w-3.5 h-3.5 text-slate-500" />
-                  <span>In cả hai</span>
-                </button>
-                <button
-                  type="button"
-                  className="py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40"
-                  disabled={printSlipDisabled}
-                  onClick={printSlipOnly}
-                >
-                  In phiếu khám
-                </button>
-                <button
-                  type="button"
-                  className="py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-40"
-                  disabled={printInvoiceDisabled}
-                  onClick={printInvoiceOnly}
-                >
-                  In hóa đơn
-                </button>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        </>
+          </>
         )}
 
         {/* Modal Chỉnh sửa hồ sơ bệnh nhân */}

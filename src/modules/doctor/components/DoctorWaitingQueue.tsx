@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, CheckCircle2, Clock3, FileText, Loader2, MapPin, Search, Stethoscope, Users, Video } from 'lucide-react'
 import { appointmentMethodLabel, appointmentState, shiftAppointmentDate } from '../utils/appointmentFilters'
+import { compareOnsiteWaitingAppointments } from '../utils/queueOrder'
 
 type QueueAppointment = {
   id: string
@@ -88,8 +89,7 @@ export default function DoctorWaitingQueue({ appointments, loading, finishingId,
       .some(field => field?.toLocaleLowerCase('vi-VN').includes(value))
   }).sort((a, b) => {
     if (tab === 'online') return String(a.startTime || '').localeCompare(String(b.startTime || '')) || a.id.localeCompare(b.id)
-    const order = (queueNumber(a) ?? Number.MAX_SAFE_INTEGER) - (queueNumber(b) ?? Number.MAX_SAFE_INTEGER)
-    return order || String(a.checkedInAt || '').localeCompare(String(b.checkedInAt || '')) || String(a.startTime || '').localeCompare(String(b.startTime || '')) || a.id.localeCompare(b.id)
+    return compareOnsiteWaitingAppointments(a, b)
   })
   const selected = visible.find(item => item.id === selectedId) || visible[0] || null
   const entry = selected && online(selected) ? entryWindow(selected, now) : null
