@@ -88,7 +88,11 @@ export default function DoctorWaitingQueue({ appointments, loading, finishingId,
     return !value || [item.patient?.fullName, item.patient?.patientCode, item.patient?.phone, item.ticket, item.bookingCode]
       .some(field => field?.toLocaleLowerCase('vi-VN').includes(value))
   }).sort((a, b) => {
-    if (tab === 'online') return String(a.startTime || '').localeCompare(String(b.startTime || '')) || a.id.localeCompare(b.id)
+    if (tab === 'online') {
+      return String(a.startTime || '').localeCompare(String(b.startTime || ''))
+        || ((queueNumber(a) ?? Number.MAX_SAFE_INTEGER) - (queueNumber(b) ?? Number.MAX_SAFE_INTEGER))
+        || a.id.localeCompare(b.id)
+    }
     return compareOnsiteWaitingAppointments(a, b)
   })
   const selected = visible.find(item => item.id === selectedId) || visible[0] || null

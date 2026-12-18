@@ -153,7 +153,7 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     setLoading(true)
     setError('')
     try {
-      const appData = await listReceptionAppointments({ q: '', status: 'all', paymentChannel: isReceptionist && !refundsOnly ? 'counter' : undefined })
+      const appData = await listReceptionAppointments({ q: '', status: 'all' })
       setAppointments(appData || [])
       setCollectionsRefreshKey(value => value + 1)
     } catch (e: any) {
@@ -256,14 +256,16 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     let paid = 0
     let pend = 0
     let canc = 0
+    let refund = 0
     scopedAppointments.forEach((it) => {
+      if (it.payment?.refund) refund++
       if (isPaid(it)) {
         if (canViewRevenue) rev += getAmount(it)
         paid++
       } else if (isPending(it)) pend++
       else if (isCancelled(it)) canc++
     })
-    return { total: scopedAppointments.length, rev, paid, pend, canc }
+    return { total: scopedAppointments.length, rev, paid, pend, canc, refund }
   }, [scopedAppointments, canViewRevenue])
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
@@ -299,7 +301,7 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     { id: 'paid', label: 'Đã thu', count: stats.paid },
     { id: 'pending', label: 'Chờ thu', count: stats.pend },
     { id: 'cancelled', label: 'Đã hủy', count: stats.canc },
-    { id: 'refund', label: 'Chờ hoàn tiền' },
+    { id: 'refund', label: 'Chờ hoàn tiền', count: stats.refund },
   ]
 
   return (
