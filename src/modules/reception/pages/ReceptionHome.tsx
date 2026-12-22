@@ -727,7 +727,7 @@ export default function ReceptionHome() {
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">Tiếp nhận & Điều phối lịch khám</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Danh sách theo ngày đặt lịch · {!fromDate && !toDate ? 'Tất cả ngày đặt' : fromDate === toDate ? `Ngày đặt ${formatDateVi(fromDate)}` : `Đặt từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
+              Danh sách theo ngày khám · {!fromDate && !toDate ? 'Tất cả ngày khám' : fromDate === toDate ? `Ngày khám ${formatDateVi(fromDate)}` : `Khám từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
             </p>
           </div>
         </div>

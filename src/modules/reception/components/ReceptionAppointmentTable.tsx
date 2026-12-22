@@ -125,7 +125,7 @@ export default function ReceptionAppointmentTable({
           </div>
 
           <div className="w-full sm:w-40">
-            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Ngày đặt</label>
+            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Ngày khám</label>
             <input
               type="date"
               className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded text-xs font-medium text-slate-800 focus:border-emerald-600 outline-none"
@@ -156,7 +156,7 @@ export default function ReceptionAppointmentTable({
                 setQrListFocusTicket('')
               }}
             >
-              Đặt hôm nay
+              Hôm nay
             </button>
 
             <button
@@ -174,9 +174,9 @@ export default function ReceptionAppointmentTable({
                 setListSearch('')
                 setQrListFocusTicket('')
               }}
-              title="Bỏ giới hạn ngày đặt để xem toàn bộ lịch hẹn của cơ sở"
+              title="Bỏ giới hạn ngày khám để xem toàn bộ lịch hẹn của cơ sở"
             >
-              Tất cả ngày đặt
+              Tất cả ngày khám
             </button>
 
             <button
@@ -201,7 +201,7 @@ export default function ReceptionAppointmentTable({
       <div className="px-4 py-2 flex items-center justify-between text-xs font-medium text-slate-500 bg-slate-50/50 border-b border-slate-100">
         <span>
           Hiển thị <strong>{filteredList.length}</strong> lịch hẹn
-          {fromDate || toDate ? ` · ${fromDate === toDate ? `Ngày đặt: ${formatDateVi(fromDate)}` : `Đặt từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}` : ' · Tất cả ngày đặt'}
+          {fromDate || toDate ? ` · ${fromDate === toDate ? `Ngày khám: ${formatDateVi(fromDate)}` : `Khám từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}` : ' · Tất cả ngày khám'}
           {dashFilter ? ` · Đang lọc: ${dashFilterLabelVi(dashFilter)}` : ''}
           {listSearch.trim() ? ` · Từ khóa: «${listSearch.trim()}»` : ''}
         </span>
