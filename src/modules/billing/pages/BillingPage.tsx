@@ -93,6 +93,9 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
+  const [selectedDate, setSelectedDate] = useState('')
+  const [methodFilter, setMethodFilter] = useState('all')
+  const [sortBy, setSortBy] = useState<'newest' | 'amount-desc' | 'amount-asc' | 'date-asc'>('newest')
   const [statusFilter, setStatusFilter] = useState('all')
   const [view, setView] = useState<'invoices' | 'mine'>(location.state?.billingView === 'mine' ? 'mine' : 'invoices')
   const [collectionsRefreshKey, setCollectionsRefreshKey] = useState(0)
@@ -109,7 +112,8 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
   const [completeError, setCompleteError] = useState('')
 
   useEffect(() => {
-    setRefundAmount('')
+    const suggested = selectedItem?.payment?.refund?.refundAmount
+    setRefundAmount(suggested != null && Number(suggested) > 0 ? String(Math.round(Number(suggested))) : '')
     setApprovalNote('')
     setApprovalError('')
     setCompleteError('')
@@ -132,15 +136,16 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
   const handleApproveRefund = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selectedItem || approvingRefund) return
-    const amount = Number(refundAmount)
-    if (!Number.isSafeInteger(amount) || amount < 1 || approvalNote.trim().length < 3) {
-      setApprovalError('Nhập số tiền hoàn nguyên đồng lớn hơn 0 và lý do xét duyệt ít nhất 3 ký tự.')
+    const policyAmount = selectedItem.payment?.refund?.refundAmount
+    const amount = policyAmount != null ? Number(policyAmount) : Number(refundAmount)
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      setApprovalError('Số tiền hoàn không hợp lệ.')
       return
     }
     setApprovingRefund(true)
     setApprovalError('')
     try {
-      const result = await approveAppointmentRefund(selectedItem.id, amount, approvalNote.trim())
+      const result = await approveAppointmentRefund(selectedItem.id, amount, 'Duyệt hoàn tiền theo chính sách')
       if (!result?.refund) throw new Error('Chưa nhận được kết quả duyệt. Vui lòng tải lại danh sách.')
       setSelectedItem(current => current ? { ...current, payment: { ...current.payment, refund: result.refund, refundBank: result.refund.refundBank || current.payment?.refundBank } } : current)
       await loadData()
@@ -153,7 +158,7 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     setLoading(true)
     setError('')
     try {
-      const appData = await listReceptionAppointments({ q: '', status: 'all', paymentChannel: isReceptionist && !refundsOnly ? 'counter' : undefined })
+      const appData = await listReceptionAppointments({ q: '', status: 'all' })
       setAppointments(appData || [])
       setCollectionsRefreshKey(value => value + 1)
     } catch (e: any) {
@@ -227,20 +232,41 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
       )
         return false
       if (selectedBranchId && it.branch?.id !== selectedBranchId) return false
+      if (selectedDate && String(it.appointmentDate || '').slice(0, 10) !== selectedDate) return false
+      if (!refundsOnly && methodFilter !== 'all') {
+        const m = String(it.payment?.method || '').toLowerCase()
+        if (methodFilter === 'unpaid') {
+          if (isPaid(it)) return false
+        } else if (m !== methodFilter) {
+          return false
+        }
+      }
       return true
     })
-  }, [appointments, q, selectedBranchId, refundsOnly])
+  }, [appointments, q, selectedBranchId, selectedDate, methodFilter, refundsOnly])
 
-  const filtered = scopedAppointments.filter(it => {
-    if (statusFilter === 'approved') return it.payment?.refund?.approvalStatus === 'APPROVED'
-    if (statusFilter === 'review') return isRefundReviewPending(it)
-    if (statusFilter === 'ineligible') return it.payment?.refund?.approvalStatus === 'NOT_ELIGIBLE'
-    if (statusFilter === 'paid') return isPaid(it)
-    if (statusFilter === 'pending') return isPending(it)
-    if (statusFilter === 'cancelled') return isCancelled(it)
-    if (statusFilter === 'refund') return !!it.payment?.refund
-    return true
-  })
+  const filtered = useMemo(() => {
+    const list = scopedAppointments.filter(it => {
+      if (statusFilter === 'approved') return it.payment?.refund?.approvalStatus === 'APPROVED'
+      if (statusFilter === 'review') return isRefundReviewPending(it)
+      if (statusFilter === 'ineligible') return it.payment?.refund?.approvalStatus === 'NOT_ELIGIBLE'
+      if (statusFilter === 'paid') return isPaid(it)
+      if (statusFilter === 'pending') return isPending(it)
+      if (statusFilter === 'cancelled') return isCancelled(it) || !!it.payment?.refund
+      return true
+    })
+    if (sortBy === 'amount-desc') return [...list].sort((a, b) => getAmount(b) - getAmount(a))
+    if (sortBy === 'amount-asc') return [...list].sort((a, b) => getAmount(a) - getAmount(b))
+    if (sortBy === 'date-asc') {
+      return [...list].sort((a, b) => String(a.appointmentDate || '').localeCompare(String(b.appointmentDate || '')))
+    }
+    return [...list].sort((a, b) => {
+      const ca = new Date(a.createdAt || a.appointmentDate || 0).getTime()
+      const cb = new Date(b.createdAt || b.appointmentDate || 0).getTime()
+      if (cb !== ca) return cb - ca
+      return String(b.appointmentDate || '').localeCompare(String(a.appointmentDate || ''))
+    })
+  }, [scopedAppointments, statusFilter, sortBy])
 
   const refundStats = scopedAppointments.reduce((summary, item) => {
     if (item.payment?.refund?.approvalStatus === 'APPROVED') {
@@ -256,14 +282,16 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     let paid = 0
     let pend = 0
     let canc = 0
+    let refund = 0
     scopedAppointments.forEach((it) => {
+      if (it.payment?.refund) refund++
       if (isPaid(it)) {
         if (canViewRevenue) rev += getAmount(it)
         paid++
       } else if (isPending(it)) pend++
-      else if (isCancelled(it)) canc++
+      else if (isCancelled(it) || !!it.payment?.refund) canc++
     })
-    return { total: scopedAppointments.length, rev, paid, pend, canc }
+    return { total: scopedAppointments.length, rev, paid, pend, canc, refund }
   }, [scopedAppointments, canViewRevenue])
 
   const handleConfirmPayment = async (e: React.FormEvent) => {
@@ -298,14 +326,13 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
     { id: 'all', label: 'Tất cả', count: stats.total },
     { id: 'paid', label: 'Đã thu', count: stats.paid },
     { id: 'pending', label: 'Chờ thu', count: stats.pend },
-    { id: 'cancelled', label: 'Đã hủy', count: stats.canc },
-    { id: 'refund', label: 'Chờ hoàn tiền' },
+    { id: 'cancelled', label: 'Đã hủy / Hoàn tiền', count: stats.canc },
   ]
 
   return (
     <>
       <AdminPageHeader
-        title={isReceptionist ? 'Thu phí & Hoàn tiền' : refundsOnly ? 'Hoàn tiền' : role === 'branch_manager' ? 'Thanh toán & Doanh thu' : 'Thanh toán & Hóa đơn'}
+        title={isReceptionist ? 'Thu phí & Hoàn tiền' : refundsOnly ? 'Duyệt hoàn tiền' : role === 'branch_manager' ? 'Thanh toán & Doanh thu' : 'Thanh toán & Hóa đơn'}
         description={isReceptionist ? 'Thu phí tại quầy, theo dõi yêu cầu hoàn tiền và tra cứu lịch sử thu tiền của bạn.' : refundsOnly ? 'Theo dõi yêu cầu hoàn tiền tại chi nhánh. Mở chi tiết để xem khoản được duyệt và thông tin nhận tiền.' : 'Theo dõi doanh thu, thu tiền trực tiếp và đối soát viện phí.'}
       >
         <AdminButton
@@ -328,70 +355,129 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
         </div>
       )}
 
-      {isReceptionist && <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Nội dung thu phí và hoàn tiền">
-        {([['invoices', 'Thu phí bệnh nhân'], ['refunds', 'Hoàn tiền'], ['mine', 'Lịch sử thu tiền của tôi']] as const).map(([value, label]) => {
-          const selected = refundsOnly ? value === 'refunds' : view === value
-          return <button key={value} type="button" aria-pressed={selected} onClick={() => {
-            if (value === 'refunds') {
-              if (!refundsOnly) navigate('/refunds')
-            } else if (refundsOnly) {
-              navigate('/billing', { state: { billingView: value } })
-            } else {
-              setView(value)
-              setStatusFilter('all')
-            }
-          }} className={`rounded border px-4 py-2 text-xs font-semibold cursor-pointer ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{label}</button>
-        })}
-      </div>}
-
       {isReceptionist && !refundsOnly && view === 'mine' ? <MyCollectionsPanel refreshKey={collectionsRefreshKey} /> : <>
-      {refundsOnly ? <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Chờ chuyển tiền" value={refundStats.approved} detail="Khoản hoàn đã được duyệt" tone="slate" />
-        <StatCard label="Chờ xét duyệt" value={refundStats.review} detail="Cần quản lý chi nhánh xem xét" tone="amber" />
-        <StatCard label="Tổng tiền chờ hoàn" value={money(refundStats.amount)} detail="Chỉ tính khoản đã được duyệt" tone="slate" />
-      </div> : <div className={`mt-5 grid gap-4 sm:grid-cols-2 ${canViewRevenue ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
-        {canViewRevenue && (
-          <StatCard
-            label="Doanh thu đã thu"
-            value={money(stats.rev)}
-            detail={`${stats.paid} hóa đơn thành công`}
+      {refundsOnly ? (
+        <div className="mt-5 grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
+          {filterTabs.map((tab) => {
+            const toneMap: Record<string, 'slate' | 'amber' | 'blue' | 'emerald' | 'cancelled'> = {
+              all: 'slate',
+              approved: 'blue',
+              review: 'amber',
+              ineligible: 'cancelled',
+            }
+            const detailMap: Record<string, string> = {
+              all: 'Tổng yêu cầu hoàn tiền',
+              approved: 'Khoản hoàn đã được duyệt',
+              review: 'Cần quản lý chi nhánh xem xét',
+              ineligible: 'Hủy sát giờ / không đủ điều kiện',
+            }
+            return (
+              <ReceptionStatCard
+                key={tab.id}
+                label={tab.label}
+                value={tab.count ?? 0}
+                detail={detailMap[tab.id]}
+                tone={toneMap[tab.id] || 'slate'}
+                selected={statusFilter === tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+              />
+            )
+          })}
+          <ReceptionStatCard
+            label="Tổng tiền chờ hoàn"
+            value={money(refundStats.amount)}
+            detail="Chỉ tính khoản đã được duyệt"
             tone="emerald"
           />
-        )}
-        <StatCard
-          label="Đã thanh toán"
-          value={stats.paid}
-          detail="Hoàn tất"
-          tone="slate"
-        />
-        <StatCard
-          label="Chờ thanh toán"
-          value={stats.pend}
-          detail="Cần thu tại quầy"
-          tone="amber"
-        />
-        <StatCard
-          label="Đã hủy / Hoàn tiền"
-          value={stats.canc}
-          detail="Không ghi nhận thu"
-          tone="slate"
-        />
-      </div>}
+        </div>
+      ) : (
+        <div className={`mt-5 grid gap-3 grid-cols-2 sm:grid-cols-2 ${canViewRevenue ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
+          {canViewRevenue && (
+            <StatCard
+              label="Doanh thu đã thu"
+              value={money(stats.rev)}
+              detail={`${stats.paid} hóa đơn thành công`}
+              tone="emerald"
+            />
+          )}
+          {filterTabs.map((tab) => {
+            const toneMap: Record<string, 'slate' | 'amber' | 'blue' | 'emerald' | 'cancelled'> = {
+              all: 'slate',
+              paid: 'emerald',
+              pending: 'amber',
+              cancelled: 'blue',
+            }
+            const detailMap: Record<string, string> = {
+              all: 'Tổng hóa đơn',
+              paid: 'Hoàn tất',
+              pending: 'Cần thu tại quầy',
+              cancelled: 'Đã hủy & theo dõi hoàn tiền',
+            }
+            return (
+              <ReceptionStatCard
+                key={tab.id}
+                label={tab.label}
+                value={tab.count ?? 0}
+                detail={detailMap[tab.id]}
+                tone={toneMap[tab.id] || 'slate'}
+                selected={statusFilter === tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+              />
+            )
+          })}
+        </div>
+      )}
 
       <AdminTableCard className="mt-5">
-        <div className="border-b border-slate-100 p-4 flex flex-wrap items-center justify-between gap-3">
-          <FilterTabs
-            tabs={filterTabs}
-            active={statusFilter}
-            onChange={(id) => setStatusFilter(id)}
-          />
-          <div className="flex gap-2 w-full sm:w-auto">
+        <div className="border-b border-slate-100 p-4 flex flex-wrap items-center justify-start gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 sm:flex-none sm:w-60">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Tìm mã HĐ, tên, SĐT..."
+                className="w-full h-8 pl-8 pr-2.5 text-xs rounded border border-slate-200 focus:outline-none focus:border-emerald-600 bg-white"
+              />
+            </div>
+            <input
+              type="date"
+              aria-label="Lọc theo ngày khám"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="h-8 text-xs rounded border border-slate-200 px-2.5 bg-white text-slate-700 focus:outline-none focus:border-emerald-600"
+            />
+            {!refundsOnly && (
+              <select
+                aria-label="Lọc theo hình thức thu"
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+                className="h-8 text-xs rounded border border-slate-200 px-2.5 bg-white text-slate-700 focus:outline-none focus:border-emerald-600 cursor-pointer"
+              >
+                <option value="all">Tất cả hình thức</option>
+                <option value="cash">Tiền mặt</option>
+                <option value="vietqr">Chuyển khoản QR</option>
+                <option value="online">Thanh toán trực tuyến</option>
+                <option value="unpaid">Chưa thu</option>
+              </select>
+            )}
+            <select
+              aria-label="Sắp xếp hóa đơn"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="h-8 text-xs rounded border border-slate-200 px-2.5 bg-white text-slate-700 focus:outline-none focus:border-emerald-600 cursor-pointer"
+            >
+              <option value="newest">Sắp xếp: Mới nhất</option>
+              <option value="amount-desc">Số tiền: Cao → Thấp</option>
+              <option value="amount-asc">Số tiền: Thấp → Cao</option>
+              <option value="date-asc">Ngày khám: Gần nhất</option>
+            </select>
             <select
               aria-label="Lọc hóa đơn theo chi nhánh phụ trách"
               value={selectedBranchId}
               onChange={(e) => setSelectedBranchId(e.target.value)}
               disabled={branches.length <= 1}
-              className="text-xs rounded border border-slate-200 px-2.5 py-1.5 bg-white"
+              className="h-8 text-xs rounded border border-slate-200 px-2.5 bg-white text-slate-700"
             >
               <option value="">{branches.length === 1 ? branches[0].name : branches.length > 1 ? 'Tất cả chi nhánh phụ trách' : 'Chưa có dữ liệu chi nhánh'}</option>
               {branches.length > 1 && branches.map((b) => (
@@ -400,15 +486,6 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
                 </option>
               ))}
             </select>
-            <div className="relative flex-1 sm:w-60">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Tìm mã HĐ, tên, SĐT..."
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded border border-slate-200 focus:outline-none focus:border-emerald-600 bg-white"
-              />
-            </div>
           </div>
         </div>
 
@@ -465,14 +542,47 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
                       {String(it.payment?.method || '').toLowerCase() === 'cash' ? 'Tiền mặt' : String(it.payment?.method || '').toLowerCase() === 'vietqr' ? 'Chuyển khoản tại quầy' : 'Chưa thu'}
                     </td>}
                     <td className="px-5 py-3.5 text-center">
-                      <StatusBadge
-                        tone={refundsOnly ? isRefundReviewPending(it) ? 'amber' : 'slate' : paid ? 'emerald' : pending ? 'amber' : canc ? 'slate' : 'blue'}
-                      >
-                        {refundsOnly ? refundStatusLabel(it) : paid ? 'Đã thu' : pending ? 'Chờ thu' : canc ? 'Đã hủy' : it.workflowStatus}
-                      </StatusBadge>
-                      {!refundsOnly && it.payment?.refund && <span className="mt-1 block text-xs text-amber-800">
-                        {it.payment.refund.approvalStatus === 'APPROVED' ? `Chờ hoàn ${money(it.payment.refund.refundAmount)} (${it.payment.refund.refundRate}%)` : refundStatusLabel(it)}
-                      </span>}
+                      {(() => {
+                        const hasRefund = !!it.payment?.refund
+                        const approval = it.payment?.refund?.approvalStatus
+                        const isDone = approval === 'COMPLETED' || it.payment?.status === 'REFUNDED'
+                        const badgeTone = refundsOnly || hasRefund
+                          ? isDone
+                            ? 'emerald'
+                            : isRefundReviewPending(it)
+                            ? 'amber'
+                            : approval === 'APPROVED'
+                            ? 'blue'
+                            : 'slate'
+                          : paid
+                          ? 'emerald'
+                          : pending
+                          ? 'amber'
+                          : canc
+                          ? 'slate'
+                          : 'blue'
+                        const badgeText = refundsOnly || hasRefund
+                          ? approval === 'APPROVED'
+                            ? 'Chờ hoàn tiền'
+                            : refundStatusLabel(it)
+                          : paid
+                          ? 'Đã thu'
+                          : pending
+                          ? 'Chờ thu'
+                          : canc
+                          ? 'Đã hủy'
+                          : it.workflowStatus
+                        return (
+                          <>
+                            <StatusBadge tone={badgeTone}>{badgeText}</StatusBadge>
+                            {!refundsOnly && approval === 'APPROVED' && (
+                              <span className="mt-1 block text-xs font-medium text-slate-600 tabular-nums">
+                                {money(it.payment.refund.refundAmount)} ({it.payment.refund.refundRate}%)
+                              </span>
+                            )}
+                          </>
+                        )
+                      })()}
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
                       <AdminButton
@@ -546,7 +656,6 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
                 ['Trạng thái lịch khám', APPOINTMENT_STATUSES[selectedItem.workflowStatus] || selectedItem.workflowStatus],
                 ['Thời điểm đặt lịch', displayDate(selectedItem.createdAt, true)],
                 ['Nguồn đặt lịch', selectedItem.createdByStaff ? 'Tại phòng khám' : 'Trực tuyến'],
-                ['Lý do khám / Triệu chứng', selectedItem.symptoms],
               ]} />
             </section>
 
@@ -554,9 +663,9 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
               <h3 className="font-semibold text-slate-900">Thông tin hủy lịch</h3>
               <DetailFields items={[
                 ['Thời điểm hủy', displayDate(selectedItem.cancellation?.cancelledAt || selectedItem.payment?.refund?.requestedAt, true)],
-                ['Người hủy', selectedItem.cancellation?.cancelledBy?.fullName],
-                ['Vai trò người hủy', CANCELLATION_ROLES[selectedItem.cancellation?.cancelledBy?.role]],
-                ['Lý do hủy', selectedItem.cancellation?.reason || selectedItem.payment?.refund?.reason],
+                ['Người hủy', selectedItem.cancellation?.cancelledBy?.fullName || getPatientName(selectedItem)],
+                ['Vai trò người hủy', CANCELLATION_ROLES[selectedItem.cancellation?.cancelledBy?.role] || 'Bệnh nhân'],
+                ['Lý do hủy', selectedItem.cancellation?.reason || selectedItem.payment?.refund?.reason || 'Theo yêu cầu bệnh nhân'],
               ]} />
             </section>}
 
@@ -580,7 +689,15 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
                 {selectedItem.payment.refund.approvalNote && <p>Lý do xét duyệt: {selectedItem.payment.refund.approvalNote}</p>}
               </> : selectedItem.payment.refund.approvalStatus === 'NOT_ELIGIBLE'
                 ? <p>Không hoàn tiền theo chính sách: hủy dưới 2 giờ trước giờ khám hoặc thiếu dữ liệu tính tiền. Số tiền hoàn: 0 đ. Không cần xét duyệt.</p>
-                : <p>Yêu cầu theo chính sách cũ hoặc do phòng khám hủy đang chờ quản lý chi nhánh xét duyệt.</p>}
+                : selectedItem.payment.refund.refundAmount != null ? (
+                  <div className="space-y-0.5">
+                    <p>Thực trả cho lịch này: {money(selectedItem.payment.refund.paidAmount)}</p>
+                    <p>Khoản giữ lại: {money(selectedItem.payment.refund.retainedAmount)}</p>
+                    <p className="font-semibold text-slate-900">
+                      Số tiền hoàn theo chính sách ({selectedItem.payment.refund.refundRate}%): {money(selectedItem.payment.refund.refundAmount)}
+                    </p>
+                  </div>
+                ) : null}
             </div>}
 
             {/* Bank details belong to this appointment, including family bookings. */}
@@ -625,7 +742,7 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
                   <span className="text-[10px] text-slate-500 mt-1.5 text-center">
                     Số tiền chuyển khoản: <strong className="text-slate-900">{money(selectedItem.payment.refund.refundAmount)}</strong>
                   </span>
-                  {role === 'branch_manager' && (
+                  {['receptionist', 'branch_manager'].includes(role) && (
                     <div className="mt-4 w-full space-y-2">
                       {completeError && <p role="alert" className="text-xs text-rose-700 text-center">{completeError}</p>}
                       <button
@@ -652,17 +769,19 @@ export default function BillingPage({ refundsOnly = false }: { refundsOnly?: boo
               role === 'branch_manager' ? <form onSubmit={handleApproveRefund} className="space-y-3 border-t border-slate-200 pt-4">
                 <h3 className="font-semibold text-slate-900">Xét duyệt khoản hoàn</h3>
                 <div>
-                  <label htmlFor="refund-approval-amount" className="mb-1.5 block text-sm text-slate-700">Số tiền hoàn (đ)</label>
-                  <input id="refund-approval-amount" type="number" inputMode="numeric" min={1} max={selectedItem.payment.refund.paidAmount ?? undefined} step={1} required disabled={approvingRefund} value={refundAmount} onChange={event => setRefundAmount(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500" />
-                  <p className="mt-1 text-xs text-slate-500">{selectedItem.payment.refund.paidAmount != null ? `Tối đa ${money(selectedItem.payment.refund.paidAmount)}, là khoản thực trả của lịch này.` : 'Số tiền hoàn không được vượt khoản thực trả của lịch này.'}</p>
+                  <label htmlFor="refund-approval-amount" className="mb-1.5 block text-sm text-slate-700">Số tiền hoàn theo chính sách (đ)</label>
+                  {selectedItem.payment?.refund?.refundAmount != null ? (
+                    <p className="text-sm font-semibold text-slate-900 tabular-nums">
+                      {money(selectedItem.payment.refund.refundAmount)}
+                      {selectedItem.payment.refund.refundRate != null ? ` (${selectedItem.payment.refund.refundRate}%)` : ''}
+                    </p>
+                  ) : (
+                    <input id="refund-approval-amount" type="number" inputMode="numeric" min={1} max={selectedItem.payment.refund.paidAmount ?? undefined} step={1} required disabled={approvingRefund} value={refundAmount} onChange={event => setRefundAmount(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500" />
+                  )}
                 </div>
-                <div>
-                  <label htmlFor="refund-approval-note" className="mb-1.5 block text-sm text-slate-700">Lý do xét duyệt</label>
-                  <textarea id="refund-approval-note" required minLength={3} maxLength={500} rows={2} disabled={approvingRefund} value={approvalNote} onChange={event => setApprovalNote(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500" />
-                </div>
-                <p className="text-xs leading-5 text-slate-500">Duyệt để chuyển yêu cầu sang chờ chuyển tiền. Thao tác này chưa chuyển tiền cho bệnh nhân.</p>
+                <p className="text-xs leading-5 text-slate-500">Duyệt để chuyển yêu cầu sang chờ nhân viên tiếp nhận chuyển tiền. Thao tác này chưa chuyển tiền cho bệnh nhân.</p>
                 {approvalError && <p role="alert" className="text-sm text-rose-700">{approvalError}</p>}
-                <button type="submit" disabled={approvingRefund || !refundAmount || approvalNote.trim().length < 3} className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="submit" disabled={approvingRefund || (selectedItem.payment?.refund?.refundAmount == null && !refundAmount)} className="inline-flex items-center justify-center gap-2 rounded bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
                   {approvingRefund && <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {approvingRefund ? 'Đang duyệt…' : 'Duyệt hoàn tiền'}
                 </button>

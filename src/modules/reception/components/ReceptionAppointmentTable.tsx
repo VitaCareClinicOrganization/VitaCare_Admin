@@ -15,7 +15,7 @@ import {
   receptionStatusMeta,
   ymd,
 } from './receptionHelpers'
-import { ArrowRight, ChevronLeft, ChevronRight, Image, QrCode, Search } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, QrCode, Search } from 'lucide-react'
 
 interface ReceptionAppointmentTableProps {
   listSearch: string
@@ -82,46 +82,106 @@ export default function ReceptionAppointmentTable({
   listLoading,
   listErr,
   loadList,
-  handleQrFileInput,
-  qrImageLoading,
 }: ReceptionAppointmentTableProps) {
   return (
     <div className="bg-white border border-slate-200/90 rounded shadow-xs overflow-hidden flex flex-col">
-      <div className="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:w-auto flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-            <input
-              id="reception-table-search"
-              className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded placeholder:text-slate-400 text-slate-800 font-medium focus:border-emerald-600 outline-none"
-              type="search"
-              value={listSearch}
+      <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 space-y-2.5">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2.5 flex-wrap">
+          <div className="relative flex-1 min-w-[220px]">
+            <label htmlFor="reception-table-search" className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tìm kiếm</label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                id="reception-table-search"
+                className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded placeholder:text-slate-400 text-slate-800 font-medium focus:border-emerald-600 outline-none"
+                type="search"
+                value={listSearch}
+                onChange={(e) => {
+                  setListSearch(e.target.value)
+                  setQrListFocusTicket('')
+                }}
+                placeholder="Tìm mã lịch hẹn, họ tên, CCCD hoặc SĐT…"
+                autoComplete="off"
+              />
+            </div>
+          </div>
+
+          <div className="w-full sm:w-44">
+            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Trạng thái khám</label>
+            <select
+              className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded text-xs font-medium text-slate-800 focus:border-emerald-600 outline-none"
+              value={statusFilter}
               onChange={(e) => {
-                setListSearch(e.target.value)
-                setQrListFocusTicket('')
+                setStatusFilter(e.target.value)
+                setDashFilter('')
               }}
-              placeholder="Tìm mã lịch hẹn, họ tên, CCCD hoặc SĐT…"
-              autoComplete="off"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ tiếp nhận</option>
+              <option value="confirmed">Đã check-in</option>
+              <option value="examined">Đã khám</option>
+              <option value="cancelled">Đã hủy</option>
+            </select>
+          </div>
+
+          <div className="w-full sm:w-40">
+            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Ngày đặt</label>
+            <input
+              type="date"
+              className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded text-xs font-medium text-slate-800 focus:border-emerald-600 outline-none"
+              value={fromDate || toDate}
+              onChange={(e) => {
+                const val = e.target.value
+                setFromDate(val)
+                setToDate(val)
+              }}
             />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-            {handleQrFileInput && (
-              <label
-                className={`px-3 py-2 text-xs font-bold rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 shadow-xs transition-all cursor-pointer flex items-center gap-1.5 ${
-                  qrImageLoading ? 'opacity-60 pointer-events-none' : ''
-                }`}
-                title="Tải tệp ảnh chứa mã QR"
-              >
-                <Image className="w-4 h-4 text-amber-700" />
-                <span>{qrImageLoading ? 'Đang đọc…' : 'Ảnh QR'}</span>
-                <input type="file" accept="image/*" className="hidden" disabled={qrImageLoading} onChange={handleQrFileInput} />
-              </label>
-            )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              className={`h-8 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
+                fromDate === ymd(new Date()) && toDate === ymd(new Date()) && statusFilter === 'all' && !dashFilter && !listSearch.trim()
+                  ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
+                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
+              }`}
+              onClick={() => {
+                const todayStr = ymd(new Date())
+                setFromDate(todayStr)
+                setToDate(todayStr)
+                setStatusFilter('all')
+                setDashFilter('')
+                setListSearch('')
+                setQrListFocusTicket('')
+              }}
+            >
+              Đặt hôm nay
+            </button>
 
             <button
               type="button"
-              className="px-3.5 py-2 text-xs font-bold rounded bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              className={`h-8 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
+                !fromDate && !toDate && statusFilter === 'all' && !dashFilter && !listSearch.trim()
+                  ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
+                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
+              }`}
+              onClick={() => {
+                setFromDate('')
+                setToDate('')
+                setStatusFilter('all')
+                setDashFilter('')
+                setListSearch('')
+                setQrListFocusTicket('')
+              }}
+              title="Bỏ giới hạn ngày đặt để xem toàn bộ lịch hẹn của cơ sở"
+            >
+              Tất cả ngày đặt
+            </button>
+
+            <button
+              type="button"
+              className="h-8 px-3.5 text-xs font-bold rounded bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               disabled={lookupLoading}
               onClick={() => {
                 setTicketErr('')
@@ -136,103 +196,7 @@ export default function ReceptionAppointmentTable({
         </div>
 
         {ticketErr && <div className="px-3.5 py-2 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded font-medium">{ticketErr}</div>}
-
-        <div className="p-3 bg-white border border-slate-200 rounded text-xs text-slate-700 shadow-xs">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-wrap">
-              <div className="flex-1 min-w-[160px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Trạng thái khám</label>
-                <select
-                  className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-800 focus:border-emerald-600 outline-none"
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value)
-                    setDashFilter('')
-                  }}
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  <option value="pending">Chờ tiếp nhận</option>
-                  <option value="confirmed">Đã check-in</option>
-                  <option value="examined">Đã khám</option>
-                  <option value="cancelled">Đã hủy</option>
-                </select>
-              </div>
-
-              <div className="flex-1 min-w-[130px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Từ ngày đặt</label>
-                <input
-                  type="date"
-                  className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-800"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                />
-              </div>
-
-              <div className="flex-1 min-w-[130px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Đến ngày đặt</label>
-                <input
-                  type="date"
-                  className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-medium text-slate-800"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                />
-              </div>
-
-              <button
-                type="button"
-                className={`py-1.5 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
-                  fromDate === ymd(new Date()) && toDate === ymd(new Date()) && statusFilter === 'all' && !dashFilter && !listSearch.trim()
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
-                    : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
-                }`}
-                onClick={() => {
-                  const todayStr = ymd(new Date())
-                  setFromDate(todayStr)
-                  setToDate(todayStr)
-                  setStatusFilter('all')
-                  setDashFilter('')
-                  setListSearch('')
-                  setQrListFocusTicket('')
-                }}
-              >
-                Đặt hôm nay
-              </button>
-
-              <button
-                type="button"
-                className={`py-1.5 px-3 text-xs font-semibold rounded border transition-all cursor-pointer shadow-xs ${
-                  !fromDate && !toDate && statusFilter === 'all' && !dashFilter && !listSearch.trim()
-                    ? 'bg-emerald-700 text-white border-emerald-800 font-bold'
-                    : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
-                }`}
-                onClick={() => {
-                  setFromDate('')
-                  setToDate('')
-                  setStatusFilter('all')
-                  setDashFilter('')
-                  setListSearch('')
-                  setQrListFocusTicket('')
-                }}
-                title="Bỏ giới hạn ngày đặt để xem toàn bộ lịch hẹn của cơ sở"
-              >
-                Tất cả ngày đặt
-              </button>
-
-              <button
-                type="button"
-                className="py-1.5 px-3 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded transition-all cursor-pointer shadow-xs"
-                onClick={() => {
-                  const todayStr = ymd(new Date())
-                  setFromDate(todayStr)
-                  setToDate(todayStr)
-                  setStatusFilter('all')
-                  setDashFilter('')
-                }}
-              >
-                Đặt lại
-              </button>
-            </div>
-          </div>
-        </div>
+      </div>
 
       <div className="px-4 py-2 flex items-center justify-between text-xs font-medium text-slate-500 bg-slate-50/50 border-b border-slate-100">
         <span>
@@ -245,17 +209,17 @@ export default function ReceptionAppointmentTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[1000px] text-xs">
+        <table className="w-full text-left border-collapse min-w-[920px] text-xs">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-              <th className="py-2.5 px-4">Mã vé</th>
-              <th className="py-2.5 px-4 min-w-[160px]">Bệnh nhân</th>
-              <th className="py-2.5 px-4">Lịch khám</th>
-              <th className="py-2.5 px-4 min-w-[160px]">Bác sĩ / Chuyên khoa</th>
-              <th className="py-2.5 px-4">Phòng khám</th>
-              <th className="py-2.5 px-4 text-center">Thanh toán</th>
-              <th className="py-2.5 px-4 text-center">Trạng thái</th>
-              <th className="py-2.5 px-4 text-right">Thao tác</th>
+              <th className="py-2.5 px-3 whitespace-nowrap">Mã vé</th>
+              <th className="py-2.5 px-3 whitespace-nowrap">Bệnh nhân</th>
+              <th className="py-2.5 px-3 whitespace-nowrap">Lịch khám</th>
+              <th className="py-2.5 px-3 whitespace-nowrap">Bác sĩ / Chuyên khoa</th>
+              <th className="py-2.5 px-3 whitespace-nowrap">Phòng khám</th>
+              <th className="py-2.5 px-3 text-center whitespace-nowrap">Thanh toán</th>
+              <th className="py-2.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
+              <th className="py-2.5 px-3 text-right whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
 
@@ -282,7 +246,7 @@ export default function ReceptionAppointmentTable({
                   onClick={() => onOpenDetail(row)}
                   className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${pastSlot ? 'bg-rose-50/20' : ''}`}
                 >
-                  <td className="py-3 px-4 whitespace-nowrap">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono font-bold text-black-800 text-xs">
                         {row.ticket || '—'}
@@ -297,26 +261,26 @@ export default function ReceptionAppointmentTable({
                     </div>
                   </td>
 
-                  <td className="py-3 px-4">
-                    <strong className="text-slate-900 text-xs block">{patientName}</strong>
+                  <td className="py-2.5 px-3 max-w-[170px]">
+                    <strong className="text-slate-900 text-xs block truncate" title={patientName}>{patientName}</strong>
                     <span className="text-[11px] text-slate-500 font-medium">{row.patient?.phone || '—'}</span>
                   </td>
 
-                  <td className="py-3 px-4 whitespace-nowrap">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="font-semibold text-slate-800">{formatDateVi(row.appointmentDate)}</div>
                     <div className="text-[11px] font-bold text-emerald-700">{formatExamTimeLine(row.startTime, row.endTime)}</div>
                   </td>
 
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-800">{doctorName}</div>
-                    <div className="text-[11px] text-slate-400">{specialty}</div>
+                  <td className="py-2.5 px-3 max-w-[200px]">
+                    <div className="font-semibold text-slate-800 truncate" title={doctorName}>{doctorName}</div>
+                    <div className="text-[11px] text-slate-400 truncate" title={specialty}>{specialty}</div>
                   </td>
 
-                  <td className="py-3 px-4 whitespace-nowrap">
+                  <td className="py-2.5 px-3 max-w-[180px]">
                     {row.isTelehealth || row.bookingMethod?.code === 'ONLINE_CONSULTATION' ? (
-                      <span className="font-semibold text-blue-700">Tư vấn trực tuyến</span>
+                      <span className="font-semibold text-blue-700 block truncate">Tư vấn trực tuyến</span>
                     ) : row.clinicRoomName || row.clinicRoom ? (
-                      <span className="font-semibold text-slate-800">{row.clinicRoomName || row.clinicRoom}</span>
+                      <span className="font-semibold text-slate-800 block truncate" title={row.clinicRoomName || row.clinicRoom}>{row.clinicRoomName || row.clinicRoom}</span>
                     ) : (
                       <span className="text-slate-400 italic">Chưa chọn</span>
                     )}
@@ -325,7 +289,7 @@ export default function ReceptionAppointmentTable({
                     )}
                   </td>
 
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
                     {isPaid ? (
                       isOnlinePaid ? (
                         <div className="inline-flex flex-col items-center">
@@ -346,7 +310,7 @@ export default function ReceptionAppointmentTable({
                     )}
                   </td>
 
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
                     <span className={`text-[11px] font-semibold ${
                       meta.tone === 'completed'
                         ? 'text-emerald-700'
@@ -360,7 +324,7 @@ export default function ReceptionAppointmentTable({
                     </span>
                   </td>
 
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     <button
                       type="button"
                       className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 font-semibold rounded text-xs transition-all shadow-xs inline-flex items-center gap-1 cursor-pointer"

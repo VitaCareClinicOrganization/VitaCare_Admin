@@ -207,6 +207,7 @@ export default function ReceptionPatientsPage() {
             variant="primary"
             size="md"
             icon={Plus}
+            className="!bg-blue-600 hover:!bg-blue-700"
             onClick={() => goRegister()}
           >
             Tiếp nhận bệnh nhân mới
