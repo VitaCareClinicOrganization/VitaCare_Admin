@@ -818,7 +818,7 @@ const MANAGER_NAV_SECTIONS = [
       { id: 'dashboard', label: 'Tổng quan', href: '/dashboard', icon: 'dashboard' },
       { id: 'analytics', label: 'Thống kê', href: '/analytics', icon: 'analytics' },
       { id: 'billing', label: 'Thanh toán & Doanh thu', href: '/billing', icon: 'billing' },
-      { id: 'refunds', label: 'Hoàn tiền', href: '/refunds', icon: 'refunds' },
+      { id: 'refunds', label: 'Duyệt hoàn tiền', href: '/refunds', icon: 'refunds' },
       { id: 'branches', label: 'Thông tin chi nhánh', href: '/branches', icon: 'branches' },
     ],
   },
@@ -944,15 +944,6 @@ function GroupedPortal({ section, user, role, content, menu, setMenu, navigate, 
           </span>
         </div>
         <main className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-7">
-          {role === 'branch_manager' && branchName && !['dashboard', 'analytics'].includes(section) && (
-            <div className="mb-4 flex items-center justify-between rounded bg-emerald-50/70 border border-emerald-200/90 px-4 py-2.5 text-xs text-emerald-900">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>Đang thao tác tại cơ sở: <strong>{branchName}</strong> {branchCode ? `(${branchCode})` : ''}</span>
-              </div>
-              <span className="text-[11px] font-semibold text-emerald-700 hidden sm:inline">Phạm vi dữ liệu chi nhánh được phân công</span>
-            </div>
-          )}
           {content}
         </main>
       </div>

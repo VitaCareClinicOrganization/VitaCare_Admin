@@ -506,7 +506,6 @@ export default function ReceptionHome() {
       setLookupDetail(norm)
       setDetailById((prev) => ({ ...prev, [String(norm.id)]: norm }))
       setIsDetailOpen(true)
-      setFlashOk(`🔍 Đã tìm thấy lịch hẹn [${norm.ticket || norm.bookingCode}]. Vui lòng đối chiếu thông tin và bấm Xác nhận Check-in.`)
     } catch (e: any) {
       const msg = e?.message || 'Mã QR không đúng định dạng hoặc không tìm thấy lịch hẹn.'
       setQrErr(msg)

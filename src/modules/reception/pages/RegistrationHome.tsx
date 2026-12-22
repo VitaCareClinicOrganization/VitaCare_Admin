@@ -1076,7 +1076,7 @@ export default function RegistrationHome() {
                       setQrScanErr('')
                       setQrScanOpen(true)
                     }}
-                    className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded border border-indigo-600 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded border border-emerald-700 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                     title="Quét mã QR thẻ CCCD hoặc mã bệnh nhân"
                   >
                     <QrCode className="w-4 h-4" />
